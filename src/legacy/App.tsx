@@ -25,6 +25,7 @@ import { TemplatePreview } from './components/TemplatePreview';
 import { TemplateSelection } from './components/TemplateSelection';
 import { InvoiceForm } from './components/InvoiceForm';
 import { InvoiceList } from './components/InvoiceList';
+import { LiveItcStrip, type GstWalletDestination } from './components/gst/LiveItcStrip';
 import { NumberingSettingsPanel } from './components/NumberingSettings';
 import { CustomerList } from './components/CustomerList';
 import { CustomerForm } from './components/CustomerForm';
@@ -60,6 +61,11 @@ function getViewFromHash(): View {
 function App() {
   const merchantStore = useMerchantStore();
   const [view, setView] = useState<View>(getViewFromHash);
+  const [gstWalletDestination, setGstWalletDestination] = useState<GstWalletDestination | null>(null);
+  const openGstWallet = (destination: GstWalletDestination) => {
+    setGstWalletDestination(destination);
+    navigateTo('gstReports');
+  };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
 
@@ -2122,6 +2128,7 @@ function App() {
                   New Quotation
                 </a>
               </div>
+              <LiveItcStrip invoices={invoices} gstin={companyProfile.gstNumber || ''} onOpen={openGstWallet} />
               <QuotationList
                 quotations={quotations}
                 onEdit={editQuotation}
@@ -2197,6 +2204,7 @@ function App() {
                   New Invoice
                 </a>
               </div>
+              <LiveItcStrip invoices={invoices} gstin={companyProfile.gstNumber || ''} onOpen={openGstWallet} />
               <InvoiceList
                 invoices={invoices}
                 onEdit={editInvoice}
@@ -2302,6 +2310,7 @@ function App() {
             <GstReports
               key={view}
               initialView={view === 'gstr1' ? 'gstr1' : 'dashboard'}
+              walletDestination={gstWalletDestination}
               invoices={invoices}
               companyProfile={companyProfile}
             />

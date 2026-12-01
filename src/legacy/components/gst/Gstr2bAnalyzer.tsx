@@ -6,6 +6,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { parseGstr2bWorkbook, FIELD_LABELS, Gstr2bError } from '../../utils/gstr2b';
 import { Gstr3bPrep } from './Gstr3bPrep';
+import { SaveGstr2bItc } from './ItcLedgerEditor';
+import type { Invoice } from '../../types';
 
 const inr = (v: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
 const NA = <span className="text-slate-400 italic">Not in file</span>;
@@ -23,7 +25,7 @@ function parseDate(s: string) {
 
 const KIND_LABEL = { original: 'Original', amendment: 'Amendment', reversal: 'ITC Reversal', rejected: 'Rejected' };
 
-export const Gstr2bAnalyzer: React.FC<{ uploadRequest?: number; onResultChange?: (hasResult: boolean) => void }> = ({ uploadRequest = 0, onResultChange }) => {
+export const Gstr2bAnalyzer: React.FC<{ gstin?: string; invoices?: Invoice[]; uploadRequest?: number; onResultChange?: (hasResult: boolean) => void }> = ({ gstin = '', invoices = [], uploadRequest = 0, onResultChange }) => {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -195,7 +197,7 @@ export const Gstr2bAnalyzer: React.FC<{ uploadRequest?: number; onResultChange?:
     );
   }
 
-  if (prep3b) return <Gstr3bPrep result={result} onBack={() => setPrep3b(false)} />;
+  if (prep3b) return <Gstr3bPrep result={result} invoices={invoices} gstin={gstin} onBack={() => setPrep3b(false)} />;
 
   const h = result.headline;
   const m = result.meta;
@@ -248,6 +250,7 @@ export const Gstr2bAnalyzer: React.FC<{ uploadRequest?: number; onResultChange?:
         <span>Headline totals use only original documents (B2B, notes, ECO, ISD, imports). Amendments, ITC reversal and rejected sheets are shown separately and never added on top. "Available" means the workbook marks it so — please verify eligibility before claiming.</span>
       </div>
 
+      <SaveGstr2bItc key={result.fileName + JSON.stringify(result.meta)} result={result} gstin={gstin} />
       {/* ITC analysis */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200"><h4 className="font-semibold text-slate-800">ITC Analysis</h4></div>

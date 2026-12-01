@@ -51,7 +51,8 @@ export function useNotes() {
     const on = () => setNotes(loadNotes());
     window.addEventListener(CHANGE_EVENT, on);
     window.addEventListener('storage', on);
-    return () => { window.removeEventListener(CHANGE_EVENT, on); window.removeEventListener('storage', on); };
+    window.addEventListener('hisaaboo:billing-refreshed', on);
+    return () => { window.removeEventListener(CHANGE_EVENT, on); window.removeEventListener('storage', on); window.removeEventListener('hisaaboo:billing-refreshed', on); };
   }, []);
   return notes;
 }

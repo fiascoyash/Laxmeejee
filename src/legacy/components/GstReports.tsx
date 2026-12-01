@@ -1,5 +1,6 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
 import React, { useState, useEffect, useMemo } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   BarChart3,
   FileText,
@@ -44,6 +45,8 @@ import { Gstr1Exports } from './gst/Gstr1Exports';
 import { CreditDebitNotesGuide } from './notes/CreditDebitNotesGuide';
 import { useNotes, notesInRange, gstr1NoteEntries } from '../utils/creditDebitNotes';
 import { Gstr2bAnalyzer } from './gst/Gstr2bAnalyzer';
+import { LiveGstr3bDraft } from './gst/LiveGstr3bDraft';
+import type { GstWalletDestination } from './gst/LiveItcStrip';
 import { DateFilter } from './gst/DateFilter';
 import { ExportButtons } from './gst/ExportButtons';
 import { GstHealthCheck } from './gst/GstHealthCheck';
@@ -60,22 +63,25 @@ type GstReportView =
   | 'sales_register'
   | 'purchase_register'
   | 'gstr1'
-  | 'gstr2b';
+  | 'gstr2b'
+  | 'live3b';
 
 interface GstReportsProps {
   invoices: Invoice[];
   companyProfile: CompanyProfile;
   initialView?: GstReportView;
+  walletDestination?: GstWalletDestination | null;
 }
 
 export const GstReports: React.FC<GstReportsProps> = ({
   invoices,
   companyProfile,
   initialView = 'dashboard',
+  walletDestination,
 }) => {
-  const [activeView, setActiveView] = useState<GstReportView>(initialView);
+  const [activeView, setActiveView] = useState<GstReportView>(walletDestination?.view || initialView);
   // GSTR-2B analyzer stays mounted once opened so results survive tab switches
-  const [gstr2bMounted, setGstr2bMounted] = useState(false);
+  const [gstr2bMounted, setGstr2bMounted] = useState(walletDestination?.view === 'gstr2b');
   const [uploadRequest, setUploadRequest] = useState(0);
   const [has2bResult, setHas2bResult] = useState(false);
   const [filterType, setFilterType] = useState<DateFilterType>('this_month');
@@ -245,7 +251,7 @@ export const GstReports: React.FC<GstReportsProps> = ({
           )}
         </div>
         <div className="flex items-center gap-2">
-          {activeView !== 'dashboard' && activeView !== 'gstr1' && activeView !== 'gstr2b' && (
+          {activeView !== 'dashboard' && activeView !== 'gstr1' && activeView !== 'gstr2b' && activeView !== 'live3b' && (
             <ExportButtons
               data={getExportData()}
               reportName={getReportName()}
@@ -426,6 +432,7 @@ export const GstReports: React.FC<GstReportsProps> = ({
       </div>
 
       {/* Navigation Tabs */}
+      <Button variant="outline" onClick={() => setActiveView('live3b')}><FileText className="size-4" />Live GSTR-3B Draft</Button>
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="flex overflow-x-auto border-b border-slate-200">
           {navItems.map((item) => (
@@ -447,6 +454,7 @@ export const GstReports: React.FC<GstReportsProps> = ({
 
       {/* Active View Content */}
       <div>
+        {activeView === 'live3b' && <LiveGstr3bDraft invoices={invoices} gstin={companyProfile.gstNumber || ''} initialPeriod={walletDestination?.period} />}
         {activeView === 'dashboard' && <GstDashboard data={reportData.dashboard} />}
         {activeView === 'gst_summary' && <GstSummary data={reportData.gstSummary} />}
         {activeView === 'hsn_sac_summary' && <HsnSacSummary data={reportData.hsnSacSummary} />}
@@ -455,7 +463,7 @@ export const GstReports: React.FC<GstReportsProps> = ({
         {activeView === 'gstr1' && (<div className="space-y-4"><Gstr1Exports invoices={invoices} companyProfile={companyProfile} /><Gstr1Report data={reportData.gstr1} /></div>)}
         {gstr2bMounted && (
           <div hidden={activeView !== 'gstr2b'}>
-            <Gstr2bAnalyzer uploadRequest={uploadRequest} onResultChange={setHas2bResult} />
+            <Gstr2bAnalyzer gstin={companyProfile.gstNumber || ''} invoices={invoices} uploadRequest={uploadRequest} onResultChange={setHas2bResult} />
           </div>
         )}
       </div>

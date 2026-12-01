@@ -8,6 +8,9 @@ import { buildGstr3bReport, reconcilePurchases, USER_FIELDS, TAX_HEADS } from '.
 import { storage } from '../../utils/storage';
 import { loadNotes, outwardNet } from '../../utils/creditDebitNotes';
 import { MONTHS } from '../../utils/gstr1Json';
+import { LiveGstr3bDraft } from './LiveGstr3bDraft';
+import type { Invoice } from '../../types';
+import { workbookTaxMonth, currentTaxMonth } from '../../utils/liveGst';
 
 function periodYm(m) {
   const t = String(m?.taxPeriod || '');
@@ -27,7 +30,7 @@ const ORIGIN = {
 };
 const money = (v) => (v === null || v === undefined ? '' : new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v));
 
-export const Gstr3bPrep: React.FC<{ result: any; onBack: () => void }> = ({ result, onBack }) => {
+export const Gstr3bPrep: React.FC<{ result: any; invoices?: Invoice[]; gstin?: string; onBack: () => void }> = ({ result, invoices = [], gstin = '', onBack }) => {
   const [inputs, setInputs] = useState({});
   const [recon, setRecon] = useState(null);
   const report = useMemo(() => buildGstr3bReport(result, inputs), [result, inputs]);
@@ -112,6 +115,7 @@ export const Gstr3bPrep: React.FC<{ result: any; onBack: () => void }> = ({ resu
       </div>
 
       {/* Guided inputs */}
+      <LiveGstr3bDraft invoices={invoices} gstin={gstin} initialPeriod={workbookTaxMonth(result.meta) || currentTaxMonth()} />
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200">
           <h4 className="font-semibold text-slate-800">Step 1 — Information not available in GSTR-2B</h4>

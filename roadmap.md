@@ -1,3 +1,9 @@
+# Live ITC wallet & monthly GSTR-3B draft
+- [ ] Add tested tax-head set-off, monthly sales/notes and eligible 2B totals.
+- [ ] Add business-scoped ledger saving, live invoice/quotation strips and monthly CSV draft.
+- [ ] Verify calculations, save failures, desktop/mobile screens and signed-in flow.
+- [ ] Confirm owner applied the business-based ledger SQL; never apply database changes here.
+
 # Billing data cloud sync
 - [x] Prepare owner-applied business_records SQL with member-only access and local SQL tests.
 - [x] Owner runs docs/business-records-setup.sql on the original database and confirms success.
