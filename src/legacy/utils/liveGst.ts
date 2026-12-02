@@ -61,3 +61,19 @@ export function gstSummaryCsv(period: string, taxable: number, opening: TaxAmoun
   return '\uFEFF' + rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
 }
 export { currentTaxMonth };
+export function nextMonth(period: string) {
+  const [y = 0, m = 1] = period.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+/** Carries unused credit from the latest saved month through every unsaved month up to (not including) `period`.
+ * Each month's finalized sales consume credit under Rule 88A before the remainder moves on. */
+export function carryForward(fromPeriod: string, opening: TaxAmounts, input: TaxAmounts, period: string, outputFor: (month: string) => TaxAmounts): TaxAmounts {
+  let credit = { ...opening }, extra = { ...input }, month = fromPeriod, guard = 0;
+  while (month < period && guard++ < 600) {
+    const left = liveGstSummary(credit, extra, outputFor(month)).remainingITC;
+    credit = { igst: left.igst, cgst: left.cgst, sgst: left.sgst };
+    extra = { igst: 0, cgst: 0, sgst: 0 };
+    month = nextMonth(month);
+  }
+  return credit;
+}

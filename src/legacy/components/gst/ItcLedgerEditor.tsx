@@ -7,9 +7,9 @@ import type { Gstr2bResult } from '../../utils/gstr2b';
 import { extractWalletItc, workbookTaxMonth } from '../../utils/liveGst';
 import { currentTaxMonth, ITC_HEADS, validPeriod, type TaxAmounts } from '../../utils/rule88a';
 
-export function ItcLedgerEditor({ period, row, result, gstin = '' }: { period: string; row: ItcLedger | null; result?: Gstr2bResult; gstin?: string }) {
+export function ItcLedgerEditor({ period, row, result, gstin = '', carried = null }: { period: string; row: ItcLedger | null; result?: Gstr2bResult; gstin?: string; carried?: TaxAmounts | null }) {
   const ledger = useItcLedger(period);
-  const [opening, setOpening] = useState(() => ledgerAmounts(row).opening);
+  const [opening, setOpening] = useState(() => row ? ledgerAmounts(row).opening : carried || ledgerAmounts(row).opening);
   const [input, setInput] = useState(() => result ? extractWalletItc(result) : ledgerAmounts(row).input);
   const [reviewed, setReviewed] = useState(false);
   const [saved, setSaved] = useState(false);

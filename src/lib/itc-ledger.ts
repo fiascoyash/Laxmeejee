@@ -49,3 +49,13 @@ export function subscribeItcLedger(businessId: string, changed: () => void) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'gst_itc_ledger', filter: `business_id=eq.${businessId}` }, changed).subscribe();
   return () => { void client.removeChannel(channel); };
 }
+/** Latest saved month strictly before `period`, used to roll unused credit forward. */
+export async function readPreviousItcLedger(businessId: string, period: string, signal?: AbortSignal): Promise<ItcLedger | null> {
+  if (!businessId || !validPeriod(period)) throw new Error('Select a shop and month.');
+  let query = client.from('gst_itc_ledger').select(columns).eq('business_id', businessId).lt('period_month', period)
+    .order('period_month', { ascending: false }).limit(1);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw new Error('Earlier ITC could not be loaded. Check your connection and retry.');
+  return data ? data as ItcLedger : null;
+}
