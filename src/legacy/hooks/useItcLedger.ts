@@ -22,7 +22,7 @@ export function useItcLedger(period: string) {
     mutationFn: saveItcLedger,
     onSuccess: (row, payload) => {
       cache.setQueryData(['gst-itc', payload.business_id, payload.period_month], row);
-      void cache.invalidateQueries({ queryKey: ['gst-itc', payload.business_id, payload.period_month] });
+      void cache.invalidateQueries({ queryKey: ['gst-itc', payload.business_id] });
     },
   });
   return { ...query, save, businessId };

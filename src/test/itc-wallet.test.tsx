@@ -11,7 +11,7 @@ import { gstin, invoice, merchant, walletWorkbook, workbookResult } from './fixt
 import type { ReactNode } from 'react';
 
 const transport = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), subscribe: vi.fn(() => () => {}) }));
-vi.mock('@/lib/itc-ledger', async original => ({ ...(await original<typeof import('@/lib/itc-ledger')>()), readItcLedger: transport.read, saveItcLedger: transport.save, subscribeItcLedger: transport.subscribe }));
+vi.mock('@/lib/itc-ledger', async original => ({ ...(await original<typeof import('@/lib/itc-ledger')>()), readItcLedger: transport.read, readItcHistory: async () => saved ? [saved] : [], saveItcLedger: transport.save, subscribeItcLedger: transport.subscribe }));
 let saved: ItcLedger | null;
 let cache: QueryClient;
 function wrapper({ children }: { children: ReactNode }) {

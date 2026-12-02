@@ -1,3 +1,8 @@
+# Saved ITC history
+- [x] Show all existing shop-scoped saved months in the GSTR-2B Analyzer, including filename, save date, eligible input and month-end balance.
+- [x] Verify history reload, save refresh, calculation, paging and failure handling with 17 passing checks and a clean preview build.
+- [ ] Verify the history with live signed-in records after deployment — requires the owner's session; the sandbox cannot sign into the external account.
+
 # Live ITC wallet & monthly GSTR-3B draft
 - [ ] Add tested tax-head set-off, monthly sales/notes and eligible 2B totals.
 - [ ] Add business-scoped ledger saving, live invoice/quotation strips and monthly CSV draft.

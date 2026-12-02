@@ -7,6 +7,7 @@ import autoTable from 'jspdf-autotable';
 import { parseGstr2bWorkbook, FIELD_LABELS, Gstr2bError } from '../../utils/gstr2b';
 import { Gstr3bPrep } from './Gstr3bPrep';
 import { SaveGstr2bItc } from './ItcLedgerEditor';
+import { ItcHistory } from './ItcHistory';
 import type { Invoice } from '../../types';
 
 const inr = (v: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
@@ -161,7 +162,7 @@ export const Gstr2bAnalyzer: React.FC<{ gstin?: string; invoices?: Invoice[]; up
 
   if (!result) {
     return (
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+      <div className="space-y-6"><div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
         <div>
           <h3 className="text-lg font-semibold text-slate-800">GSTR-2B Analyzer</h3>
           <p className="text-sm text-slate-500 mt-1">Upload your GST Portal GSTR-2B Excel file to analyze supplier invoices and available input tax credit.</p>
@@ -193,7 +194,7 @@ export const Gstr2bAnalyzer: React.FC<{ gstin?: string; invoices?: Invoice[]; up
           </div>
         )}
         <p className="text-xs text-slate-500 flex items-center gap-1"><Info className="w-3.5 h-3.5" />Your file is read only in this browser. It is not uploaded or saved.</p>
-      </div>
+      </div><ItcHistory invoices={invoices} gstin={gstin} /></div>
     );
   }
 
@@ -251,6 +252,7 @@ export const Gstr2bAnalyzer: React.FC<{ gstin?: string; invoices?: Invoice[]; up
       </div>
 
       <SaveGstr2bItc key={result.fileName + JSON.stringify(result.meta)} result={result} gstin={gstin} />
+      <ItcHistory invoices={invoices} gstin={gstin} />
       {/* ITC analysis */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-200"><h4 className="font-semibold text-slate-800">ITC Analysis</h4></div>

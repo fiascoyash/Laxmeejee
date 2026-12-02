@@ -59,3 +59,20 @@ export async function readPreviousItcLedger(businessId: string, period: string, 
   if (error) throw new Error('Earlier ITC could not be loaded. Check your connection and retry.');
   return data ? data as ItcLedger : null;
 }
+
+/** Read every saved month; page to avoid the Data API row limit. */
+export async function readItcHistory(businessId: string, signal?: AbortSignal): Promise<ItcLedger[]> {
+  if (!businessId) throw new Error('Select a shop to view saved ITC.');
+  const rows: ItcLedger[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    let query = client.from('gst_itc_ledger').select(columns).eq('business_id', businessId)
+      .order('period_month', { ascending: false }).range(offset, offset + pageSize - 1);
+    if (signal) query = query.abortSignal(signal);
+    const { data, error } = await query;
+    if (error) throw new Error('Saved ITC history could not be loaded. Check your connection and retry.');
+    const page = (data || []) as ItcLedger[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
