@@ -1,5 +1,6 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
 import { billingStorage } from '@/lib/billing-cache';
+import { addTechTemplates } from './techTemplates';
 import {
   CompanyProfile, Product, ProductCatalogItem, Quotation, QuotationTemplate, TableColumn,
   Invoice, InvoiceStatus, NumberingSettings, GstMode, CustomerData,
@@ -143,6 +144,11 @@ export const storage = {
       try {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          if (!parsed.some(t => t.libraryVersion === 1)) {
+            const upgraded = addTechTemplates(parsed);
+            billingStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(upgraded));
+            return upgraded;
+          }
           return parsed;
         }
       } catch {
@@ -150,7 +156,7 @@ export const storage = {
       }
     }
     // Only initialize defaults if localStorage is empty
-    const defaults = getDefaultTemplates();
+    const defaults = addTechTemplates(getDefaultTemplates());
     billingStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(defaults));
     return defaults;
   },

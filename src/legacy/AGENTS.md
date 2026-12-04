@@ -1,0 +1,1 @@
+- Catalog bulk actions/sort/CSV (utils/catalogBulk.ts, components/CatalogBulkBar.tsx) save via the existing catalog onSave so sync stays unchanged.

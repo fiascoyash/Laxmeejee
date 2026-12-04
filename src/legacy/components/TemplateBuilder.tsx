@@ -6,6 +6,7 @@ import {
   LogoSettings, LogoSizePreset, LogoAlignment, DEFAULT_LOGO_SETTINGS, LOGO_SIZE_PRESETS,
 } from '../types';
 import { generateId, getDefaultProductColumns } from '../utils/storage';
+import { availableDocumentStyles } from '../utils/techTemplates';
 import {
   Trash2, Plus, Save, Settings, Type, Image, RotateCcw,
   Building2, User, FileText, Calendar, Table, CreditCard, PenTool, FileWarning, Truck,
@@ -155,9 +156,7 @@ export function TemplateBuilder({ template, companyProfile, sampleData, onSave, 
   // other structures expose the generic style themes. This keeps each
   // template's styling options isolated without affecting the others.
   const isProfessionalCorporate = themeId === 'professional_corporate';
-  const availableStyleThemes = Object.values(STYLE_THEMES).filter(
-    (t) => isProfessionalCorporate ? t.id.startsWith('pc_') : !t.id.startsWith('pc_')
-  );
+  const availableStyleThemes = availableDocumentStyles(themeId);
   // If the stored styleThemeId isn't valid for this structure (e.g. an older
   // Professional Corporate template still on a generic theme), fall back to
   // the structure's default so the dropdown always shows a valid selection.

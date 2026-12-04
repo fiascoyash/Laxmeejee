@@ -207,6 +207,7 @@ const generatePosReceipt = (
 
   const styleThemeId: StyleThemeId = settings.styleThemeId ?? DEFAULT_STYLE_THEME_ID;
   const style: StyleTheme = STYLE_THEMES[styleThemeId] ?? STYLE_THEMES[DEFAULT_STYLE_THEME_ID];
+  const techPos = styleThemeId === 'tech_pos';
   const primaryColor = hexToRgb(style.primaryColor);
   const secBorderColor = hexToRgb(style.sectionBorderColor);
   const tableBorderColor = hexToRgb(style.tableBorderColor);
@@ -238,15 +239,18 @@ const generatePosReceipt = (
   const drawSep = () => {
     doc.setDrawColor(...secBorderColor);
     doc.setLineWidth(0.2);
+    if (techPos) doc.setLineDashPattern([1, 1], 0);
     doc.line(margin, y, POS_WIDTH - margin, y);
+    if (techPos) doc.setLineDashPattern([], 0);
   };
 
   // ═══ SECTION 1: Header (centered) ═══
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(FS_COMPANY);
   doc.setTextColor(0, 0, 0);
-  doc.text(company.companyName || 'Company Name', centerX, y + lh(FS_COMPANY) * 0.8, { align: 'center' });
-  y += lh(FS_COMPANY) + 1;
+  const companyLines = doc.splitTextToSize(company.companyName || 'Company Name', contentWidth);
+  doc.text(companyLines, centerX, y + lh(FS_COMPANY) * 0.8, { align: 'center' });
+  y += lh(FS_COMPANY) * companyLines.length + 1;
 
   if (company.address) {
     doc.setFont('helvetica', 'normal');
@@ -395,6 +399,34 @@ const generatePosReceipt = (
     tableBody.push(['No items added', '', '', '']);
   }
 
+  if (techPos) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(FS_TABLE);
+    doc.text('ITEM / QTY x RATE', margin, y + lh(FS_TABLE));
+    doc.text('AMOUNT', rightX, y + lh(FS_TABLE), { align: 'right' });
+    y += lh(FS_TABLE) + 2;
+    for (const product of products) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(FS_BODY);
+      const nameLines = doc.splitTextToSize(product.name, contentWidth - 23);
+      doc.text(nameLines, margin, y + lh(FS_BODY));
+      doc.text(fmt(calculateProductAmount(product)), rightX, y + lh(FS_BODY), { align: 'right' });
+      y += nameLines.length * lh(FS_BODY) + 1;
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(FS_SMALL);
+      const unit = showQtyUnit ? ` ${UNIT_OPTIONS.find(u => u.value === product.unit)?.label || 'Pc'}` : '';
+      const details = [`${product.quantity}${unit} x ${fmt(product.unitPrice)}`];
+      if (showHsn && product.hsnSacCode) details.push(`HSN: ${product.hsnSacCode}`);
+      if (showGstDetails) details.push(`GST: ${product.gstPercent}%`);
+      if (showDisc && (product.discount ?? 0) > 0) details.push(`Disc: ${product.discount}%`);
+      if (showDesc && product.description) details.push(product.description);
+      const detailLines = doc.splitTextToSize(details.join(' | '), contentWidth);
+      doc.text(detailLines, margin, y + lh(FS_SMALL));
+      y += detailLines.length * lh(FS_SMALL) + 2;
+      drawSep();
+      y += 2;
+    }
+  } else {
   autoTable(doc, {
     startY: y,
     head: tableHead,
@@ -428,6 +460,7 @@ const generatePosReceipt = (
   });
 
   y = (doc as any).lastAutoTable?.finalY ?? y + 20;
+  }
   y += 1;
 
   // Line under table
@@ -459,7 +492,7 @@ const generatePosReceipt = (
   // ═══ SECTION 6: Totals (right-aligned, full width) ═══
   const drawTotalLine = (label: string, value: string, bold = false) => {
     const fs = bold ? FS_GRAND : FS_TOTALS;
-    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFont(techPos ? 'courier' : 'helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(fs);
     doc.setTextColor(0, 0, 0);
     doc.text(label, margin, y + lh(fs) * 0.8);
@@ -622,16 +655,16 @@ const generatePosReceipt = (
   // ═══ SECTION 12: Footer Strip (centered) ═══
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(FS_SMALL);
-  doc.setTextColor(120, 120, 120);
-  doc.text('Computer-generated document. No signature required.', centerX, y + lh(FS_SMALL) * 0.8, { align: 'center' });
+  doc.setTextColor(...(techPos ? [0, 0, 0] : [120, 120, 120]));
+  doc.text(techPos ? 'THANK YOU - VISIT AGAIN' : 'Computer-generated document. No signature required.', centerX, y + lh(FS_SMALL) * 0.8, { align: 'center' });
   y += lh(FS_SMALL) + 2;
 
   // ═══ SECTION 13: Hisaaboo Branding Footer ═══
   if (settings.showHisaabooBranding !== false) {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(FS_SMALL);
-    doc.setTextColor(156, 163, 175);
-    doc.text('Generated with Hisaaboo — Bringing Local Shops & Customer Together.', centerX, y + lh(FS_SMALL) * 0.8, { align: 'center' });
+    doc.setTextColor(...(techPos ? [0, 0, 0] : [156, 163, 175]));
+    doc.text(techPos ? 'Hisaaboo' : 'Generated with Hisaaboo — Bringing Local Shops & Customer Together.', centerX, y + lh(FS_SMALL) * 0.8, { align: 'center' });
     y += lh(FS_SMALL) + 2;
   }
 
@@ -1271,7 +1304,7 @@ const generateVectorPDF = async (
     startY: y,
     head: head,
     body: body,
-    theme: 'grid',
+    theme: style.modern ? 'plain' : 'grid',
     headStyles: {
       fillColor: tableHeaderBg,
       textColor: hexToRgb(settings.tableHeaderTextColor ?? style.tableHeaderTextColor),
@@ -1280,19 +1313,22 @@ const generateVectorPDF = async (
       halign: 'center',
       cellPadding: [cellPadY, cellPadX] as any,
       lineColor: tableBorderColor,
-      lineWidth: 0.1,
+      lineWidth: style.modern ? { bottom: 0.2 } : 0.1,
     },
     bodyStyles: {
       fontSize: productRowTypo.fontSizePt,
       textColor: [0, 0, 0],
       lineColor: tableBorderColor,
-      lineWidth: 0.1,
+      lineWidth: style.modern ? { bottom: 0.15 } : 0.1,
       cellPadding: [cellPadY, cellPadX] as any,
     },
     alternateRowStyles: {
       fillColor: hexToRgb(style.tableRowAltBg),
     },
     columnStyles: columnStyles as any,
+    didParseCell: style.modern ? (data) => {
+      if (data.section === 'body' && columns[data.column.index]?.align === 'right') data.cell.styles.font = 'courier';
+    } : undefined,
     margin: { left: margin, right: margin, top: margin, bottom: margin },
     tableWidth: contentWidth,
     tableLineColor: tableBorderColor,

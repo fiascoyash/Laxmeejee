@@ -875,7 +875,10 @@ export type StyleThemeId =
   | 'pc_classic_premium'
   | 'pc_minimal_clean'
   | 'pc_modern_blue'
-  | 'pc_elegant_black';
+  | 'pc_elegant_black'
+  | 'tech_slate'
+  | 'tech_monochrome'
+  | 'tech_pos';
 
 export interface StyleTheme {
   id: StyleThemeId;
@@ -900,9 +903,32 @@ export interface StyleTheme {
   // falls back to the structure's cornerDecorations flag. This only toggles
   // the ornament visibility — it never changes layout or dimensions.
   cornerDecorations?: boolean;
+  /** Modern styles retain white paper and use high-contrast, unfilled sections. */
+  modern?: boolean;
 }
 
 export const STYLE_THEMES: Record<StyleThemeId, StyleTheme> = {
+  tech_slate: {
+    id: 'tech_slate', name: 'Tech Slate', modern: true,
+    headerBg: '#FFFFFF', headerTextColor: '#172126', headerBorderColor: '#086B61',
+    tableHeaderBg: '#FFFFFF', tableHeaderTextColor: '#172126', tableBorderColor: '#727D82',
+    tableRowAltBg: '#FFFFFF', primaryColor: '#086B61', accentColor: '#086B61',
+    sectionBorderColor: '#727D82', companyNameColor: '#172126', cornerDecorations: false,
+  },
+  tech_monochrome: {
+    id: 'tech_monochrome', name: 'Tech Monochrome', modern: true,
+    headerBg: '#FFFFFF', headerTextColor: '#000000', headerBorderColor: '#000000',
+    tableHeaderBg: '#FFFFFF', tableHeaderTextColor: '#000000', tableBorderColor: '#000000',
+    tableRowAltBg: '#FFFFFF', primaryColor: '#000000', accentColor: '#000000',
+    sectionBorderColor: '#000000', companyNameColor: '#000000', cornerDecorations: false,
+  },
+  tech_pos: {
+    id: 'tech_pos', name: 'Tech POS', modern: true,
+    headerBg: '#FFFFFF', headerTextColor: '#000000', headerBorderColor: '#000000',
+    tableHeaderBg: '#FFFFFF', tableHeaderTextColor: '#000000', tableBorderColor: '#000000',
+    tableRowAltBg: '#FFFFFF', primaryColor: '#000000', accentColor: '#000000',
+    sectionBorderColor: '#000000', companyNameColor: '#000000', cornerDecorations: false,
+  },
   classic_gold: {
     id: 'classic_gold',
     name: 'Classic Gold',
@@ -1420,7 +1446,10 @@ export type ThemeId =
   | 'professional_corporate'   // A4
   | 'a5_retail'                // A5
   | 'a5_wholesale'             // A5
-  | 'pos_compact';             // POS
+  | 'pos_compact'              // POS
+  | 'tech_corporate'
+  | 'tech_a5'
+  | 'tech_receipt';
 
 export interface InvoiceTheme {
   id: ThemeId;
@@ -1437,6 +1466,21 @@ export interface InvoiceTheme {
 }
 
 export const INVOICE_THEMES: Record<ThemeId, InvoiceTheme> = {
+  tech_corporate: {
+    id: 'tech_corporate', name: 'Tech Business A4', paperSize: 'a4',
+    outerBorder: false, outerBorderWidth: 0, cornerDecorations: false,
+    accentBar: true, companyNameSize: 24, docTypeFontSize: 15,
+  },
+  tech_a5: {
+    id: 'tech_a5', name: 'Tech Business A5', paperSize: 'a5',
+    outerBorder: false, outerBorderWidth: 0, cornerDecorations: false,
+    accentBar: true, companyNameSize: 18, docTypeFontSize: 12,
+  },
+  tech_receipt: {
+    id: 'tech_receipt', name: 'Tech POS · 80mm', paperSize: 'pos',
+    outerBorder: false, outerBorderWidth: 0, cornerDecorations: false,
+    accentBar: false, companyNameSize: 18, docTypeFontSize: 11,
+  },
   // A4 — Professional Corporate
   professional_corporate: {
     id: 'professional_corporate',
@@ -1489,6 +1533,8 @@ export const INVOICE_THEMES: Record<ThemeId, InvoiceTheme> = {
 
 export interface QuotationTemplate {
   id: string;
+  /** Built-in library migration marker; preserves subsequent edits and deletions. */
+  libraryVersion?: number;
   name: string;
   description?: string;
   category?: TemplateCategory;

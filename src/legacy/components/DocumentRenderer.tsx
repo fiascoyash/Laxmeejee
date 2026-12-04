@@ -13,6 +13,7 @@
  */
 
 import React from 'react';
+import { TechPosReceipt } from './TechPosReceipt';
 import {
   CompanyProfile, Customer, Quotation, Product,
   TemplateSettings, Invoice, InvoiceTheme, INVOICE_THEMES, ThemeId,
@@ -733,7 +734,7 @@ export function DocumentRenderer({
           style={{
             height: '3px',
             backgroundColor: style.primaryColor,
-            margin: '10px -16px -12px',
+            margin: style.modern ? `${pad('10px')} 0 0` : '10px -16px -12px',
           }}
         />
       )}
@@ -1329,7 +1330,7 @@ export function DocumentRenderer({
         borderTop: `1px solid ${style.sectionBorderColor}`,
       }}
     >
-      <T id="footer_strip" style={{ color: '#aaa' }}>
+      <T id="footer_strip" style={{ color: style.modern ? style.headerTextColor : '#aaa' }}>
         Computer-generated document. No signature required.
       </T>
     </div>
@@ -1345,15 +1346,21 @@ export function DocumentRenderer({
         textAlign: 'center',
       }}
     >
-      <span style={{ fontSize: `${9 * fontScale}px`, color: '#9ca3af', fontStyle: 'italic' }}>
+      <span style={{ fontSize: `${9 * fontScale}px`, color: style.modern ? style.headerTextColor : '#9ca3af', fontStyle: 'italic' }}>
         Generated with Hisaaboo — Bringing Local Shops & Customer Together.
       </span>
     </div>
   ) : null;
 
   // ── Render ────────────────────────────────────────────────────────
+  if (paperSize === 'pos' && styleThemeId === 'tech_pos') {
+    return <TechPosReceipt company={company} customer={customer} quotation={quotation} products={products}
+      settings={settings} docType={docType} docNumber={docNumber} date={docDate}
+      totalTaxable={totalTaxable} totalCgst={totalCgst} totalSgst={totalSgst}
+      roundOff={roundOff} grandTotal={roundedGrandTotal} showGst={showGstDetails} visible={isColumnVisible} />;
+  }
   return (
-    <div style={outerStyle} id="document-renderer-root" onClick={() => onTypographyElementClick?.('custom_block')}>
+    <div className={style.modern ? 'tech-document' : undefined} style={outerStyle} id="document-renderer-root" onClick={() => onTypographyElementClick?.('custom_block')}>
       {settings.showWatermark && <Watermark text={company.companyName || 'DRAFT'} />}
       {(style.cornerDecorations ?? theme.cornerDecorations) && <CornerDecos color={style.primaryColor} />}
 

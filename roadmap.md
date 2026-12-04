@@ -1,3 +1,8 @@
+# Tech invoice and quotation themes
+- [ ] Add Tech Slate and Tech Monochrome presets for A4/A5 and a distinct monochrome Tech POS receipt.
+- [ ] Connect template selection, live previews and PDF export while preserving existing templates and calculations.
+- [ ] Verify template availability, PDF exports and desktop/mobile previews; physical printer checks require the owner's hardware.
+
 # Saved ITC history
 - [x] Show all existing shop-scoped saved months in the GSTR-2B Analyzer, including filename, save date, eligible input and month-end balance.
 - [x] Verify history reload, save refresh, calculation, paging and failure handling with 17 passing checks and a clean preview build.

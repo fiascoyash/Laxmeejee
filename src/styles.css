@@ -4,6 +4,39 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Fixed white-paper document tokens; intentionally independent of app dark mode. */
+.tech-document, .tech-receipt {
+  --receipt-paper: oklch(1 0 0);
+  --receipt-ink: oklch(0 0 0);
+  --receipt-accent: oklch(0.475 0.079 184);
+  background: var(--receipt-paper);
+  color: var(--receipt-ink);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tech-document table td:not(:nth-child(2)) { font-family: 'Courier New', monospace; }
+.tech-document, .tech-document * { letter-spacing: 0 !important; }
+.tech-receipt { width: 100%; padding: 3mm; box-sizing: border-box; font: 10.5px/1.45 Helvetica, Arial, sans-serif; }
+.tech-receipt header, .tech-receipt footer { text-align: center; }
+.tech-receipt h1 { font-size: 20px; font-weight: 700; line-height: 1.2; margin: 0 0 2mm; overflow-wrap: anywhere; }
+.tech-receipt h2 { font-size: 13px; font-weight: 700; margin: 2mm 0 1mm; }
+.tech-receipt p { margin: 0.5mm 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tech-receipt section, .tech-receipt footer { border-top: 0.25mm dashed var(--receipt-ink); padding: 2mm 0; margin-top: 2mm; }
+.tech-receipt-meta > div, .tech-receipt-totals > div, .tech-receipt-row { display: flex; justify-content: space-between; gap: 3mm; }
+.tech-receipt-meta strong { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.tech-receipt-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.tech-receipt-row > :last-child { flex-shrink: 0; text-align: right; }
+.tech-receipt-item { padding: 2mm 0; border-bottom: 0.2mm solid var(--receipt-ink); }
+.tech-receipt-item p, .tech-receipt-totals > div { font-family: 'Courier New', monospace; }
+.tech-receipt-grand { border-top: 0.4mm double var(--receipt-ink); border-bottom: 0.4mm double var(--receipt-ink); margin: 2mm 0; padding: 2mm 0; font-size: 14px; }
+.tech-receipt-payment { text-align: center; }
+.tech-receipt-payment img { width: 20mm; height: 20mm; object-fit: contain; margin: 2mm auto; }
+.tech-receipt-logo { max-width: 24mm; max-height: 12mm; object-fit: contain; margin: 0 auto 2mm; }
+@media print {
+  .tech-document, .tech-receipt { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .tech-receipt-item, .tech-receipt-grand, .tech-receipt-payment { break-inside: avoid; }
+}
+
 @theme inline {
   --color-public-copy: var(--public-copy);
   --color-public-inverse: var(--public-inverse);

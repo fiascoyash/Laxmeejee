@@ -1,6 +1,8 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
 import { QuotationTemplate, A4_WIDTH, A4_HEIGHT, A5_WIDTH, A5_HEIGHT, POS_WIDTH, CompanyProfile, TemplateCategory, INVOICE_THEMES, ThemeId } from '../types';
 import { Check, Layout, Star, ChevronRight, Sparkles } from 'lucide-react';
+import { DocumentRenderer } from './DocumentRenderer';
+import { DEFAULT_TEMPLATE_SETTINGS } from '../types';
 
 const CATEGORY_LABELS: Record<TemplateCategory, string> = {
   professional: 'Professional',
@@ -169,6 +171,18 @@ function MiniTemplatePreview({ template, companyProfile }: { template: Quotation
     }
   };
   const dims = getPaperDimensions();
+
+  if (template.settings?.styleThemeId?.startsWith('tech_') && themeId) {
+    const customer = { name: 'Aarav Enterprises', billingAddress: 'New Delhi, India', mobile: '', district: '', village: '' };
+    const products = [{ id: 'preview', name: 'Business services', hsnSacCode: '9983', gstPercent: 18, quantity: 2, unitPrice: 1500 }];
+    const quotation = { id: 'preview', quotationNumber: 'QT-2026-001', date: '2026-12-03', customer, products,
+      totalAmount: 3000, totalCgst: 270, totalSgst: 270, roundOff: 0, grandTotal: 3540, createdAt: '', gstMode: 'exclusive' as const };
+    return <div aria-hidden="true" className="pointer-events-none absolute origin-top-left"
+      style={{ width: `${dims.width}mm`, transform: `scale(${theme.paperSize === 'pos' ? 0.4 : 0.23})` }}>
+      <DocumentRenderer themeId={themeId} settings={template.settings ?? DEFAULT_TEMPLATE_SETTINGS}
+        company={companyProfile} customer={customer} quotation={quotation} products={products} schema={template.schema} />
+    </div>;
+  }
 
   return (
     <div

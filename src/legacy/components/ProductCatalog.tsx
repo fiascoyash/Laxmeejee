@@ -8,11 +8,13 @@ import {
   generateId, getExpiryStatus, getExpiryStatusLabel, isLowStock, getDaysUntilExpiry, generateSku, getDefaultUnit
 } from '../utils/storage';
 import {
-  Package, Plus, Trash2, Edit, X, Save, Search, Filter, AlertTriangle, Clock, AlertCircle, ChevronDown, Building2, Briefcase, Upload
+  Package, Plus, Trash2, Edit, X, Save, Search, Filter, AlertTriangle, Clock, AlertCircle, ChevronDown, Building2, Briefcase, Upload, Download
 } from 'lucide-react';
 import { BulkImportModal } from './BulkImportModal';
 import { AddExistingStockModal } from './AddExistingStockModal';
 import { ProductLedgerModal } from './ProductLedgerModal';
+import { CatalogBulkBar, DeleteAllProducts } from './CatalogBulkBar';
+import { chipCounts, matchesChip, sortProducts, downloadCatalogCsv, type CatalogChip, type CatalogSortKey } from '../utils/catalogBulk';
 
 interface Props {
   catalog: ProductCatalogItem[];
@@ -36,6 +38,10 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
   const [filterExpiringSoon, setFilterExpiringSoon] = useState(false);
   const [filterExpired, setFilterExpired] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+  const [chip, setChip] = useState<CatalogChip>('all');
+  const [sortKey, setSortKey] = useState<CatalogSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectedIndustryType, setSelectedIndustryType] = useState<IndustryType>(() => getIndustryTypeFromBusinessType(businessType));
 
   // Get business type fields for dynamic form
@@ -89,8 +95,32 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
       filtered = filtered.filter(p => getExpiryStatus(p.expiryDate) === 'expired');
     }
 
-    return filtered;
-  }, [catalog, searchQuery, selectedCategory, selectedGstRate, filterLowStock, filterExpiringSoon, filterExpired]);
+    filtered = filtered.filter(p => matchesChip(p, chip));
+    return sortProducts(filtered, sortKey, sortDir);
+  }, [catalog, searchQuery, selectedCategory, selectedGstRate, filterLowStock, filterExpiringSoon, filterExpired, chip, sortKey, sortDir]);
+
+  const counts = useMemo(() => chipCounts(catalog), [catalog]);
+  const visibleIds = filteredProducts.map(p => p.id);
+  const liveSelected = useMemo(() => new Set([...selected].filter(id => catalog.some(p => p.id === id))), [selected, catalog]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => liveSelected.has(id));
+  const toggleAllVisible = () => setSelected(prev => {
+    const next = new Set(prev);
+    if (allVisibleSelected) visibleIds.forEach(id => next.delete(id)); else visibleIds.forEach(id => next.add(id));
+    return next;
+  });
+  const toggleOne = (id: string) => setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleSort = (key: CatalogSortKey) => {
+    if (sortKey !== key) { setSortKey(key); setSortDir('asc'); }
+    else if (sortDir === 'asc') setSortDir('desc');
+    else setSortKey(null);
+  };
+  const SortTh = ({ k, label, align = 'left' }: { k: CatalogSortKey; label: string; align?: string }) => (
+    <th className={`px-4 py-3 text-${align} font-semibold text-slate-700`} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 hover:text-emerald-700">
+        {label}<span className="text-[10px] text-slate-400">{sortKey === k ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
+  );
 
   // Clear all filters
   const clearFilters = () => {
@@ -100,6 +130,7 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
     setFilterLowStock(false);
     setFilterExpiringSoon(false);
     setFilterExpired(false);
+    setChip('all');
   };
 
   const hasActiveFilters = searchQuery || selectedCategory || selectedGstRate !== '' || filterLowStock || filterExpiringSoon || filterExpired;
@@ -599,11 +630,28 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
               <Upload className="w-4 h-4" />
               Bulk Import
             </button>
+            <button
+              onClick={() => downloadCatalogCsv(catalog, `product-catalog-${new Date().toISOString().slice(0, 10)}.csv`)}
+              disabled={catalog.length === 0}
+              className="px-3 py-2 border border-slate-300 bg-white text-slate-700 rounded-md hover:bg-slate-50 flex items-center gap-2 text-sm disabled:opacity-40"
+            >
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+            <DeleteAllProducts catalog={catalog} onSave={(next) => { onSave(next); setSelected(new Set()); }} />
           </div>
         </div>
 
         {/* Search and Filters */}
         <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick stock filters">
+            {([['all','All Products','emerald'],['out_of_stock','Out of Stock','red'],['low_stock','Low Stock','amber'],['expiring_soon','Expiring Soon','amber'],['expired','Expired','red']] as [CatalogChip,string,string][]).map(([id,label]) => (
+              <button key={id} onClick={() => setChip(id)} aria-pressed={chip === id}
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${chip === id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}`}>
+                {label} <span className={chip === id ? 'text-white/70' : 'text-slate-400'}>{counts[id]}</span>
+              </button>
+            ))}
+          </div>
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -716,19 +764,21 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
         </div>
       </div>
 
+      <CatalogBulkBar catalog={catalog} selected={liveSelected} categories={categories} onSave={onSave} onClear={() => setSelected(new Set())} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 border-b">
             <tr>
-              <th className="px-4 py-3 text-left font-semibold text-slate-700">Product Name</th>
-              <th className="px-4 py-3 text-left font-semibold text-slate-700">Category</th>
+              <th className="pl-4 py-3 w-8"><input type="checkbox" aria-label="Select all shown products" checked={allVisibleSelected} onChange={toggleAllVisible} className="rounded" /></th>
+              <SortTh k="name" label="Product Name" />
+              <SortTh k="category" label="Category" />
               <th className="px-4 py-3 text-center font-semibold text-slate-700">SKU</th>
-              <th className="px-4 py-3 text-center font-semibold text-slate-700">Stock</th>
+              <SortTh k="stock" label="Stock" align="center" />
               <th className="px-4 py-3 text-center font-semibold text-slate-700">Unit</th>
               <th className="px-4 py-3 text-center font-semibold text-slate-700">GST%</th>
-              <th className="px-4 py-3 text-right font-semibold text-slate-700">Selling Price</th>
-              <th className="px-4 py-3 text-right font-semibold text-slate-700">Value On Hand</th>
-              <th className="px-4 py-3 text-center font-semibold text-slate-700">Expiry</th>
+              <SortTh k="price" label="Selling Price" align="right" />
+              <SortTh k="value" label="Value On Hand" align="right" />
+              <SortTh k="expiry" label="Expiry" align="center" />
               <th className="px-4 py-3 text-center font-semibold text-slate-700 w-32">Actions</th>
             </tr>
           </thead>
@@ -736,7 +786,8 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
             {filteredProducts.map(item => {
               const expiryStatus = getExpiryStatus(item.expiryDate);
               return (
-                <tr key={item.id} className="border-b border-gray-100 hover:bg-slate-50">
+                <tr key={item.id} className={`border-b border-gray-100 hover:bg-slate-50 ${liveSelected.has(item.id) ? 'bg-emerald-50/60' : ''}`}>
+                  <td className="pl-4 py-3"><input type="checkbox" aria-label={`Select ${item.name}`} checked={liveSelected.has(item.id)} onChange={() => toggleOne(item.id)} className="rounded" /></td>
                   <td className="px-4 py-3">
                     <button
                       onClick={() => handleViewProductLedger(item)}
@@ -814,7 +865,7 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
             })}
             {filteredProducts.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={11} className="px-4 py-8 text-center text-slate-500">
                   {catalog.length === 0
                     ? 'No products in catalog. Click "Add Product" to add one.'
                     : 'No products match your search criteria.'}
