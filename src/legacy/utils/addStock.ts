@@ -16,19 +16,26 @@ export function validateStock(quantity: number, price: number) {
 export function prepareStockPurchase(product: ProductCatalogItem, input: {
   id: string; quantity: number; price: number; supplier: string; date: string;
   notes: string; details: Record<string, string>;
+  /** New catalog selling price arriving with this stock; omitted keeps the old one. */
+  sellingPrice?: number;
 }) {
+  if (input.sellingPrice !== undefined && (!Number.isFinite(input.sellingPrice) || input.sellingPrice < 0)) throw new Error('Enter a valid selling price of zero or more.');
   validateStock(input.quantity, input.price);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !Number.isFinite(Date.parse(input.date))) throw new Error('Enter a valid purchase date.');
   if (input.details['manufacturingDate'] && input.details['expiryDate'] && input.details['expiryDate'] < input.details['manufacturingDate']) throw new Error('Expiry date cannot be before manufacturing date.');
   const current = storage.getProductCatalog().find(p => p.id === product.id) || product;
   const previous = storage.getProductPurchases().find(p => p.id === input.id);
   const now = previous?.createdAt || new Date().toISOString();
-  const updated = previous ? current : { ...current, stockQuantity: current.stockQuantity + input.quantity, purchasePrice: input.price, updatedAt: now };
+  const updated = previous ? current : { ...current, stockQuantity: current.stockQuantity + input.quantity, purchasePrice: input.price,
+    ...(input.sellingPrice !== undefined ? { sellingPrice: input.sellingPrice } : {}), updatedAt: now };
+  const priceNote = input.sellingPrice !== undefined && input.sellingPrice !== current.sellingPrice
+    ? `Selling price updated: Rs. ${current.sellingPrice} -> Rs. ${input.sellingPrice}` : '';
+  const notesText = [input.notes.trim(), priceNote].filter(Boolean).join(' | ');
   const purchase: ProductPurchase = {
     id: input.id, productId: product.id, quantity: input.quantity, purchasePrice: input.price,
     totalValue: input.quantity * input.price, ...(input.supplier.trim() ? { supplierName: input.supplier.trim() } : {}),
-    purchaseDate: input.date, ...(input.notes.trim() ? { notes: input.notes.trim() } : {}), createdAt: now,
-    details: { ...input.details, unit: current.unit },
+    purchaseDate: input.date, ...(notesText ? { notes: notesText } : {}), createdAt: now,
+    details: { ...input.details, unit: current.unit, ...(input.sellingPrice !== undefined ? { sellingPrice: String(input.sellingPrice) } : {}) },
   };
   const movement: ProductStockMovement = {
     id: input.id, productId: product.id, movementType: 'purchase', quantityChange: input.quantity,

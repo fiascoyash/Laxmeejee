@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { GST_SLABS, catalogBaseRate } from '../utils/pricing';
 import { useState, useMemo } from 'react';
 import {
   ProductCatalogItem, IndustryType, UnitType, ExpiryStatus, BusinessType,
@@ -706,12 +707,7 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
                   className="w-full px-2 py-1.5 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                 >
                   <option value="">All Rates</option>
-                  <option value="0">0%</option>
-                  <option value="5">5%</option>
-                  <option value="12">12%</option>
-                  <option value="18">18%</option>
-                  <option value="28">28%</option>
-                  <option value="40">40%</option>
+                  {GST_SLABS.map(g => <option key={g} value={g}>{g}%</option>)}
                 </select>
               </div>
               <div>
@@ -1041,13 +1037,17 @@ export function ProductCatalog({ catalog, onSave, businessType, suppliers = [] }
                       onChange={(e) => updateField('gstPercent', Number(e.target.value))}
                       className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                     >
-                      <option value={0}>0%</option>
-                      <option value={5}>5%</option>
-                      <option value={12}>12%</option>
-                      <option value={18}>18%</option>
-                      <option value={28}>28%</option>
-                      <option value={40}>40%</option>
+                      {GST_SLABS.map(g => <option key={g} value={g}>{g}%</option>)}
                     </select>
+                    <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                      <input type="checkbox" checked={!!editing.priceIncludesGst} onChange={(e) => updateField('priceIncludesGst', e.target.checked)} />
+                      Selling price includes GST
+                    </label>
+                    <p className="mt-1 text-xs text-slate-500" data-testid="gst-price-hint">
+                      {editing.priceIncludesGst
+                        ? `Rate before GST: Rs. ${catalogBaseRate(editing)}`
+                        : `Customer pays Rs. ${(Math.round((editing.sellingPrice || 0) * (1 + (editing.gstPercent || 0) / 100) * 100) / 100)} incl. GST`}
+                    </p>
                   </div>
                 </div>
               </div>

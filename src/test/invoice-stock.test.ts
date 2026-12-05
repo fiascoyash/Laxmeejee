@@ -60,3 +60,19 @@ describe('editing a finalized invoice', () => {
     expect(stock()).toBe(50);
   });
 });
+
+describe('sale price remarks', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    storage.saveProductCatalog([{ id: 'p1', name: 'Solar Panel 335W', stockQuantity: 50, sellingPrice: 118, gstPercent: 18, priceIncludesGst: true } as any]);
+  });
+  const sold = (rate: number) => ({ ...inv('Paid'), products: [{ name: 'Solar Panel 335W', quantity: 1, unitPrice: rate }] });
+  it('marks a sale below catalog price', () => {
+    applyInvoiceStockSale(sold(90));
+    expect(storage.getProductStockMovementsByProductId('p1')[0]).toMatchObject({ priceDirection: 'below', catalogRate: 100, billedRate: 90 });
+  });
+  it('adds no remark when sold at catalog price', () => {
+    applyInvoiceStockSale(sold(100));
+    expect(storage.getProductStockMovementsByProductId('p1')[0]!.priceDirection).toBeUndefined();
+  });
+});

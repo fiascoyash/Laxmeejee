@@ -1,10 +1,12 @@
 // @ts-nocheck -- legacy area, loosely typed
+import { GST_SLABS } from '../utils/pricing';
 import { useState } from 'react';
 import { Trash2, Download, Percent, Tag, X, AlertTriangle } from 'lucide-react';
 import { adjustPrice, applyToSelected, downloadCatalogCsv } from '../utils/catalogBulk';
 
 type Dialog = null | 'delete' | 'gst' | 'category' | 'price' | 'deleteAll';
-const GST = [0, 5, 12, 18, 28, 40];
+const GST = GST_SLABS;
+
 
 export function CatalogBulkBar({ catalog, selected, categories, onSave, onClear }) {
   const [dialog, setDialog] = useState<Dialog>(null);

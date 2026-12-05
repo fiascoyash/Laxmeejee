@@ -422,6 +422,7 @@ export interface ProductCatalogItem {
   purchasePrice: number;           // Purchase Price
   sellingPrice: number;            // Selling Price
   gstPercent: number;             // GST %
+  priceIncludesGst?: boolean;      // true = selling price already contains GST
   hsnSacCode: string;              // Unified HSN/SAC Code
   stockQuantity: number;           // Stock Quantity
   minStockAlert?: number;          // Minimum Stock Alert Level
@@ -1640,6 +1641,10 @@ export interface ProductStockMovement {
   referenceType?: string;
   referenceId?: string;
   notes?: string;
+  // Sale price vs catalog price, recorded when an invoice sells off-catalog
+  priceDirection?: 'above' | 'below';
+  catalogRate?: number;
+  billedRate?: number;
   createdAt: string;
 }
 

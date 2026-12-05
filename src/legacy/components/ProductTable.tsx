@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { GST_SLABS, catalogBaseRate, priceDeviation } from '../utils/pricing';
 import { Product, ProductCatalogItem, TableColumn, GstMode, TemplateField, TemplateSettings, DEFAULT_TEMPLATE_SETTINGS, TemplateSchema, UNIT_OPTIONS } from '../types';
 import { generateId, calculateProductAmount, calculateTaxSummary, calculateRoundOff, calculateGrandTotalAmount, roundTo2, getExpiryStatus, isLowStock, getDaysUntilExpiry } from '../utils/storage';
 import { storage } from '../utils/storage';
@@ -53,7 +54,7 @@ const getBuiltinColumns = (): Record<string, TableColumn> => ({
   notes: { id: 'col_notes', key: 'notes', label: 'Notes', width: 15, visible: false, order: 13 },
 });
 
-const GST_PERCENT_OPTIONS = [0, 0.25, 1, 1.5, 3, 5, 6, 7.5, 12, 18, 28, 40];
+const GST_PERCENT_OPTIONS = GST_SLABS;
 const GST_CATEGORY_OPTIONS = ['None', 'Nil Rated', 'Non-GST', 'Exempt'];
 const gstSelectValue = (p: any) => (p.gstCategory ? `cat:${p.gstCategory}` : String(p.gstPercent ?? 0));
 const GST_SELECT_OPTIONS = (
@@ -266,7 +267,7 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
       gstPercent: catalogItem.gstPercent,
       quantity: 1,
       unit: catalogItem.unit || 'piece',
-      unitPrice: catalogItem.sellingPrice,
+      unitPrice: catalogBaseRate(catalogItem),
       // Initialize schema-specific fields
       batchNumber: catalogItem.batchNumber || (visibleKeys.has('batchNumber') ? '' : undefined),
       expiryDate: catalogItem.expiryDate || (visibleKeys.has('expiryDate') ? '' : undefined),
@@ -284,6 +285,21 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
     };
     onChange([...products, recalcLine({ ...newProduct, priceSource: 'rate' } as Product, gstMode)]);
     setShowCatalog(false);
+  };
+
+  // Warn when a line's rate differs from the catalog's rate-before-GST.
+  const priceWarning = (product: Product) => {
+    if (!product.name || !(Number(product.unitPrice) > 0)) return null;
+    const item = (catalog || []).find(c => c.name.trim().toLowerCase() === product.name.trim().toLowerCase());
+    if (!item) return null;
+    const d = priceDeviation(catalogBaseRate(item), product.unitPrice);
+    if (d.direction === 'same') return null;
+    const up = d.direction === 'above';
+    return (
+      <p role="status" data-testid="price-change-warning" className={`mt-1 text-[11px] leading-tight text-left font-medium ${up ? 'text-blue-700' : 'text-amber-700'}`}>
+        {up ? '▲' : '▼'} {up ? 'Above' : 'Below'} catalog Rs. {d.catalogRate} ({d.diff > 0 ? '+' : ''}{d.percent}%)
+      </p>
+    );
   };
 
   const moveProduct = useCallback((from: number, to: number) => {
@@ -356,7 +372,7 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
                     hsnSacCode: item.hsnSacCode,
                     gstPercent: item.gstPercent,
                     unit: item.unit || 'piece',
-                    unitPrice: item.sellingPrice,
+                    unitPrice: catalogBaseRate(item),
                     isManualAmount: false,
                     manualAmount: undefined,
                     priceSource: 'rate',
@@ -447,6 +463,7 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
         );
       case 'unitPrice':
         return (
+          <>
           <input
             type="number"
             min="0"
@@ -460,6 +477,8 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
             }}
             className="w-full px-2 py-1.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 focus:border-blue-500 text-right"
           />
+          {priceWarning(product)}
+          </>
         );
       case 'amount':
         const displayAmount = product.isManualAmount && product.manualAmount !== undefined
@@ -841,7 +860,7 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
                           hsnSacCode: item.hsnSacCode,
                           gstPercent: item.gstPercent,
                           unit: item.unit || 'piece',
-                          unitPrice: item.sellingPrice,
+                          unitPrice: catalogBaseRate(item),
                           isManualAmount: false,
                     manualAmount: undefined,
                     priceSource: 'rate',
@@ -927,6 +946,7 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
                   }}
                   className="w-full px-2 py-2 border border-slate-300 rounded text-right text-sm min-h-[44px]"
                 />
+                {priceWarning(product)}
               </div>
 
               {/* GST */}

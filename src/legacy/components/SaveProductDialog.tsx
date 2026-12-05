@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { GST_SLABS } from '../utils/pricing';
 import { useState } from 'react';
 import { X, PackagePlus, AlertCircle } from 'lucide-react';
 import { Product, ProductCatalogItem, UNIT_OPTIONS } from '../types';
@@ -11,7 +12,8 @@ interface Props {
   onClose: () => void;
 }
 
-const GST_OPTIONS = [0, 5, 12, 18, 28];
+const GST_OPTIONS = GST_SLABS;
+
 
 export function SaveProductDialog({ product, catalog, onSave, onClose }: Props) {
   const [name, setName] = useState(product.name.trim());

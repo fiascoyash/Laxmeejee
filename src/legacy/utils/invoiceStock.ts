@@ -1,5 +1,6 @@
 import type { Invoice, ProductStockMovement } from '../types';
 import { storage } from './storage';
+import { catalogBaseRate, priceDeviation, priceRemark } from './pricing';
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -41,7 +42,24 @@ function syncInvoiceStock(invoice: Invoice, deleted: boolean): ProductStockMovem
       : first
         ? `Invoice: ${invoice.invoiceNumber}, Customer: ${invoice.customer?.name ?? ''}`
         : `Invoice ${invoice.invoiceNumber} edited: ${delta < 0 ? 'more' : 'fewer'} sold (${delta > 0 ? '+' : ''}${delta})`;
-    created.push(storage.createStockMovement(id, type, delta, item.stockQuantity, 'invoice', invoice.id, note));
+    let remark = '';
+    let variance: Partial<ProductStockMovement> = {};
+    if (!deleted) {
+      const line = invoice.products.find(p => p.name && sameName(item.name, p.name) && Number(p.quantity) > 0);
+      if (line) {
+        const d = priceDeviation(catalogBaseRate(item), Number(line.unitPrice) || 0);
+        if (d.direction !== 'same') {
+          remark = ` | ${priceRemark(d.catalogRate, d.billedRate)}`;
+          variance = { priceDirection: d.direction, catalogRate: d.catalogRate, billedRate: d.billedRate };
+        }
+      }
+    }
+    const movement = storage.createStockMovement(id, type, delta, item.stockQuantity, 'invoice', invoice.id, note + remark);
+    if (variance.priceDirection) {
+      Object.assign(movement, variance);
+      storage.saveProductStockMovement(movement);
+    }
+    created.push(movement);
   }
   if (created.length) storage.saveProductCatalog(catalog);
   return created;

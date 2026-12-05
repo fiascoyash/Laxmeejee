@@ -4,6 +4,7 @@ import { X, Save, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { ProductCatalogItem, SupplierData } from '../types';
+import { marginInfo } from '../utils/pricing';
 import { todayLocal, validateStock, prepareStockPurchase, commitStockPurchase } from '../utils/addStock';
 
 const optionalFields = [
@@ -26,6 +27,8 @@ interface Props {
 export function AddExistingStockModal({ isOpen, onClose, onSave, product, suppliers }: Props) {
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState(String(product.purchasePrice ?? ''));
+  const [sellPrice, setSellPrice] = useState(String(product.sellingPrice ?? ''));
+  const [updateSell, setUpdateSell] = useState(true);
   const [supplier, setSupplier] = useState('');
   const [date, setDate] = useState(todayLocal);
   const [notes, setNotes] = useState('');
@@ -38,7 +41,7 @@ export function AddExistingStockModal({ isOpen, onClose, onSave, product, suppli
 
   useEffect(() => {
     if (!isOpen) return;
-    setQuantity(''); setPrice(String(product.purchasePrice ?? ''));
+    setQuantity(''); setPrice(String(product.purchasePrice ?? '')); setSellPrice(String(product.sellingPrice ?? '')); setUpdateSell(true);
     setSupplier(''); setDate(todayLocal()); setNotes(''); setDetails({}); setError('');
     operation.current = null;
     const body = document.body;
@@ -61,6 +64,7 @@ export function AddExistingStockModal({ isOpen, onClose, onSave, product, suppli
   const amount = Number(quantity) * Number(price);
   let valid = quantity.trim() !== '' && price.trim() !== '';
   try { validateStock(Number(quantity), Number(price)); } catch { valid = false; }
+  const margin = marginInfo(Number(price), Number(sellPrice), product.gstPercent, product.priceIncludesGst);
   const close = () => { if (!busy.current) onClose(); };
   const handleSave = async (event) => {
     event.preventDefault();
@@ -71,6 +75,7 @@ export function AddExistingStockModal({ isOpen, onClose, onSave, product, suppli
       if (!operation.current) operation.current = prepareStockPurchase(product, {
         id: crypto.randomUUID(), quantity: Number(quantity), price: Number(price),
         supplier, date, notes, details,
+        ...(updateSell && sellPrice.trim() !== '' ? { sellingPrice: Number(sellPrice) } : {}),
       });
       const pending = operation.current;
       const { error: saveError } = await supabase.rpc('record_product_stock_purchase', { payload: {
@@ -100,6 +105,12 @@ export function AddExistingStockModal({ isOpen, onClose, onSave, product, suppli
           <fieldset disabled={locked} className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="min-w-0"><label htmlFor="stock-quantity" className={labelClass}>Quantity to Add ({product.unit}) *</label><input ref={quantityRef} id="stock-quantity" name="addQuantity" type="number" inputMode="decimal" min="0" step="any" required value={quantity} onChange={e => setQuantity(e.target.value)} className={fieldClass} /></div>
             <div className="min-w-0"><label htmlFor="stock-price" className={labelClass}>Purchase Price per {product.unit} (Rs.) *</label><input id="stock-price" name="purchasePrice" type="number" inputMode="decimal" min="0" step="any" required value={price} onChange={e => setPrice(e.target.value)} className={fieldClass} /></div>
+            <div className="min-w-0"><label htmlFor="stock-sell-price" className={labelClass}>Selling Price per {product.unit} (Rs.){product.priceIncludesGst ? ' incl. GST' : ''}</label><input id="stock-sell-price" name="sellingPrice" type="number" inputMode="decimal" min="0" step="any" value={sellPrice} onChange={e => setSellPrice(e.target.value)} className={fieldClass} /></div>
+            <div className="min-w-0 sm:col-span-2 rounded-md border border-border bg-muted/50 p-3 text-sm" data-testid="margin-calculator">
+              <div className="flex flex-wrap justify-between gap-2"><span>Profit per {product.unit}</span><strong className={margin.profit < 0 ? 'text-destructive' : ''}>Rs. {margin.profit.toFixed(2)}</strong></div>
+              <div className="flex flex-wrap justify-between gap-2 text-muted-foreground"><span>Margin {margin.marginPercent}% · Markup {margin.markupPercent}%</span>{margin.profit < 0 && <span className="text-destructive">Selling below cost</span>}</div>
+              <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={updateSell} onChange={e => setUpdateSell(e.target.checked)} />Update catalog selling price with this arrival</label>
+            </div>
             <div className="min-w-0"><label htmlFor="stock-supplier" className={labelClass}>Supplier Name</label><input id="stock-supplier" value={supplier} onChange={e => setSupplier(e.target.value)} list="stock-supplier-list" className={fieldClass} /><datalist id="stock-supplier-list">{suppliers.map(s => <option key={s.id} value={s.firmName} />)}</datalist></div>
             <div className="min-w-0"><label htmlFor="stock-date" className={labelClass}>Purchase Date</label><input id="stock-date" type="date" required value={date} onChange={e => setDate(e.target.value)} className={fieldClass} /></div>
             {optionalFields.map(([key, label, type]) => <div key={key} className="min-w-0"><label htmlFor={`stock-${key}`} className={labelClass}>{label}</label><input id={`stock-${key}`} type={type} value={details[key] || ''} onChange={e => setDetails(current => ({ ...current, [key]: e.target.value }))} className={fieldClass} /></div>)}

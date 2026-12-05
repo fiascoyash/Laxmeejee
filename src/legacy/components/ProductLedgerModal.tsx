@@ -471,7 +471,14 @@ export function ProductLedgerModal({ isOpen, onClose, product, suppliers, onUpda
                               <td className="px-3 py-2 text-right font-bold text-slate-800">
                                 {movement.balanceAfter}
                               </td>
-                              <td className="px-3 py-2 text-slate-500 text-xs">{movement.notes || '-'}</td>
+                              <td className="px-3 py-2 text-slate-500 text-xs">
+                                {movement.priceDirection && (
+                                  <span data-testid="price-remark" className={`mr-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${movement.priceDirection === 'above' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                                    {movement.priceDirection === 'above' ? '▲ Above' : '▼ Below'} catalog price
+                                  </span>
+                                )}
+                                {movement.notes || '-'}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
