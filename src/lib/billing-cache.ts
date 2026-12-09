@@ -2,6 +2,7 @@
 export const billingCollections = [
   { key: 'solar_company_profile', collection: 'company_profile', list: false },
   { key: 'solar_invoices', collection: 'invoices', list: true },
+  { key: 'hisaaboo_invoice_audit', collection: 'invoice_audit', list: true },
   { key: 'solar_quotations', collection: 'quotations', list: true },
   { key: 'solar_customers', collection: 'customers', list: true },
   { key: 'laxmeejee_suppliers', collection: 'suppliers', list: true },

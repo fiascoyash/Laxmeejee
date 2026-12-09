@@ -99,3 +99,8 @@
 # Issued-invoice deletion fix
 - [ ] Allow deletion only for drafts and use in-app single/bulk confirmation.
 - [ ] Verify GST label fallback, storage guards, cancellation and draft deletion with automated and browser checks.
+
+# Invoice edit audit history
+- [ ] Add detailed diffs and retained append-only audit records across invoice save, payment, cancellation and draft deletion paths.
+- [ ] Add read-only per-invoice and retained-history viewers across all invoice list views.
+- [ ] Run audit/lifecycle/sync tests and verify desktop/mobile rendering and a clean build.

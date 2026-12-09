@@ -2,6 +2,7 @@
 import { billingStorage } from '@/lib/billing-cache';
 import { addTechTemplates } from './techTemplates';
 import { canDeleteInvoice, isActiveInvoice, prepareCancellation } from './invoiceLifecycle';
+import { makeInvoiceAudit, type InvoiceAuditEntry, type InvoiceAuditEvent, type InvoiceAuditChange } from './invoiceAudit';
 import { loadNotes } from './creditDebitNotes';
 import {
   CompanyProfile, Product, ProductCatalogItem, Quotation, QuotationTemplate, TableColumn,
@@ -18,6 +19,7 @@ const STORAGE_KEYS = {
   PRODUCT_CATALOG: 'solar_product_catalog',
   TEMPLATES: 'solar_quotation_templates',
   INVOICES: 'solar_invoices',
+  INVOICE_AUDIT: 'hisaaboo_invoice_audit',
   NUMBERING: 'solar_numbering_settings',
   CUSTOMERS: 'solar_customers',
   SUPPLIERS: 'laxmeejee_suppliers',
@@ -247,6 +249,17 @@ export const storage = {
     return data ? JSON.parse(data) : [];
   },
 
+  getInvoiceAudit: (invoiceId?: string): InvoiceAuditEntry[] => {
+    const raw = billingStorage.getItem(STORAGE_KEYS.INVOICE_AUDIT);
+    const entries: InvoiceAuditEntry[] = raw ? JSON.parse(raw) : [];
+    return invoiceId ? entries.filter(entry => entry.invoiceId === invoiceId) : entries;
+  },
+
+  recordInvoiceAudit: (before: Invoice | undefined, after: Invoice | undefined, event: InvoiceAuditEvent, extra: InvoiceAuditChange[] = []): void => {
+    const entry = makeInvoiceAudit(before, after, event, extra);
+    if (entry) billingStorage.setItem(STORAGE_KEYS.INVOICE_AUDIT, JSON.stringify([...storage.getInvoiceAudit(), entry]));
+  },
+
   saveInvoice: (invoice: Invoice): void => {
     const invoices = storage.getInvoices();
     const existingIndex = invoices.findIndex(i => i.id === invoice.id);
@@ -260,6 +273,7 @@ export const storage = {
       throw new Error('Issued invoice numbers and issuance cannot be changed.');
     if (isActiveInvoice(invoice)) invoice = { ...invoice,
       companyGstinAtIssue: existing?.companyGstinAtIssue ?? invoice.companyGstinAtIssue ?? storage.getCompanyProfile().gstNumber ?? '' };
+    storage.recordInvoiceAudit(existing, invoice, existing ? 'edited' : 'created');
     if (existingIndex >= 0) {
       invoices[existingIndex] = { ...invoice, updatedAt: new Date().toISOString() };
     } else {
@@ -276,6 +290,7 @@ export const storage = {
     const invoice = storage.getInvoiceById(id);
     if (invoice && !canDeleteInvoice(invoice, storage.getCompanyProfile().gstNumber || ''))
       throw new Error('Issued invoices must be cancelled, not deleted.');
+    if (invoice) storage.recordInvoiceAudit(invoice, undefined, 'draft_deleted');
     const invoices = storage.getInvoices().filter(i => i.id !== id);
     billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
     // Also remove all payment records for this invoice
@@ -292,6 +307,7 @@ export const storage = {
     const invoice = invoices[index];
     const received = Math.max(invoice.amountPaid || 0, storage.getInvoiceAmountPaid(id));
     const cancelled = prepareCancellation(invoice, input, received);
+    storage.recordInvoiceAudit(invoice, cancelled, 'cancelled');
     invoices[index] = { ...cancelled, companyGstinAtIssue: invoice.companyGstinAtIssue ?? storage.getCompanyProfile().gstNumber ?? '', updatedAt: new Date().toISOString() };
     billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
     return invoices[index];
@@ -535,6 +551,8 @@ export const storage = {
   addPayment: (payment: InvoicePayment): void => {
     if (storage.getInvoiceById(payment.invoiceId)?.status === 'Cancelled') throw new Error('Cancelled invoices cannot receive payments.');
     const payments = storage.getPayments();
+    const invoice = storage.getInvoiceById(payment.invoiceId);
+    if (invoice) storage.recordInvoiceAudit(invoice, invoice, 'payment_added', [{ field: 'payment', label: 'Recorded payment', before: null, after: JSON.stringify(payment, null, 2) }]);
     payments.unshift(payment);
     billingStorage.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, JSON.stringify(payments));
   },
@@ -542,6 +560,8 @@ export const storage = {
   deletePayment: (id: string): void => {
     const payment = storage.getPayments().find(p => p.id === id);
     if (payment && storage.getInvoiceById(payment.invoiceId)?.status === 'Cancelled') throw new Error('Cancelled invoice payment history is read-only.');
+    const invoice = payment && storage.getInvoiceById(payment.invoiceId);
+    if (invoice && payment) storage.recordInvoiceAudit(invoice, invoice, 'payment_removed', [{ field: 'payment', label: 'Removed payment', before: JSON.stringify(payment, null, 2), after: null }]);
     const payments = storage.getPayments().filter(p => p.id !== id);
     billingStorage.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, JSON.stringify(payments));
   },
@@ -572,6 +592,7 @@ export const storage = {
     if (inv.status === 'Cancelled') return;
     const amountPaid = storage.getInvoiceAmountPaid(invoiceId);
     const status = storage.computeInvoiceStatus(amountPaid, inv.grandTotal, inv.status === 'Draft');
+    storage.recordInvoiceAudit(inv, { ...inv, amountPaid, status }, 'payment_updated');
     invoices[idx] = { ...inv, amountPaid, status, updatedAt: new Date().toISOString() };
     billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
   },
@@ -718,7 +739,9 @@ export const bulkMarkInvoicesPaid = (ids: string[]): void => {
       mode: 'cash',
       createdAt: now,
     });
-    return { ...inv, status: 'Paid' as InvoiceStatus, amountPaid: inv.grandTotal, updatedAt: now };
+    const paid = { ...inv, status: 'Paid' as InvoiceStatus, amountPaid: inv.grandTotal, updatedAt: now };
+    storage.recordInvoiceAudit(inv, paid, 'payment_updated');
+    return paid;
   });
 
   billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(updated));

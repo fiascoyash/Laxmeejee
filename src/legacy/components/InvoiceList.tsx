@@ -1,8 +1,10 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { InvoiceAuditLogModal } from './InvoiceAuditLogModal';
+import { storage } from '../utils/storage';
 import { Invoice, InvoiceStatus } from '../types';
 import { canDeleteInvoice, isActiveInvoice, invoiceOutstanding, invoiceDocumentLabel } from '../utils/invoiceLifecycle';
 import {
-  FileText, Trash2, Copy, Undo2, PlusCircle, CreditCard as Edit, Eye, X, Calendar, User,
+  History, FileText, Trash2, Copy, Undo2, PlusCircle, CreditCard as Edit, Eye, X, Calendar, User,
   Search, XCircle, IndianRupee, LayoutList, LayoutGrid, Table2, Kanban,
   ArrowUpDown, ArrowUp, ArrowDown, Filter, Printer, CheckCircle2,
   ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CheckSquare2, Square,
@@ -57,6 +59,9 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
   const [amountF, setAmountF] = useState('all');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [auditInvoice, setAuditInvoice] = useState<Invoice | 'all' | null>(null);
+  const auditViewer = auditInvoice && <InvoiceAuditLogModal entries={storage.getInvoiceAudit()} {...(auditInvoice !== 'all' ? { invoiceId: auditInvoice.id, invoiceNumber: auditInvoice.invoiceNumber } : {})} onClose={() => setAuditInvoice(null)} />;
+  const auditButton = (inv: Invoice) => <button onClick={() => setAuditInvoice(inv)} className="p-1.5 text-slate-500 rounded hover:bg-slate-50" title="Audit log" aria-label={`Audit log for ${inv.invoiceNumber}`}><History className="w-4 h-4" /></button>;
   const [preview, setPreview] = useState<Invoice | null>(null);
 
   const savePrefs = (patch: Partial<ListPrefs>) => {
@@ -158,6 +163,8 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
       <div className="text-center py-16 bg-white rounded-lg shadow-sm border border-slate-200">
         <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
         <h3 className="text-lg font-medium text-slate-800 mb-2">No Invoices Yet</h3>
+        <button onClick={() => setAuditInvoice('all')} className="text-sm underline">All audit logs</button>
+        {auditViewer}
         <p className="text-slate-500">Convert a quotation to an invoice to get started.</p>
       </div>
     );
@@ -165,6 +172,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
 
   return (
     <div className="space-y-3">
+      <div className="flex justify-end"><button onClick={() => setAuditInvoice('all')} className="text-sm flex items-center gap-2 border rounded-lg px-3 py-2 bg-white"><History className="w-4 h-4" />All audit logs</button></div>
       {/* Summary Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
         {[
@@ -324,6 +332,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                             <button onClick={() => onRecordPayment(inv)} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded" title="Record Payment"><IndianRupee className="w-3.5 h-3.5" /></button>
                           )}
                           <button onClick={() => setPreview(inv)} className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded" title="Preview"><Eye className="w-3.5 h-3.5" /></button>
+                            {auditButton(inv)}
                           <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-3.5 h-3.5" /></button>
                           {onIssueNote && isActiveInvoice(inv) && (<>
                             <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-3.5 h-3.5" /></button>
@@ -376,6 +385,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                           <button onClick={() => onRecordPayment(inv)} className="p-2 text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-colors" title="Record Payment"><IndianRupee className="w-4 h-4" /></button>
                         )}
                         <button onClick={() => setPreview(inv)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Preview"><Eye className="w-4 h-4" /></button>
+                            {auditButton(inv)}
                         <button onClick={() => onEdit(inv)} className="p-2 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-4 h-4" /></button>
                         {onIssueNote && isActiveInvoice(inv) && (<>
                           <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-4 h-4" /></button>
@@ -435,6 +445,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                                 <button onClick={() => onRecordPayment(inv)} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded" title="Record Payment"><IndianRupee className="w-3.5 h-3.5" /></button>
                               )}
                               <button onClick={() => setPreview(inv)} className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded" title="Preview"><Eye className="w-3.5 h-3.5" /></button>
+                            {auditButton(inv)}
                               <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-3.5 h-3.5" /></button>
                               {onIssueNote && isActiveInvoice(inv) && (<>
                                 <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-3.5 h-3.5" /></button>
@@ -485,6 +496,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                             <span className="text-xs font-bold text-slate-800">₹{fmtShort(inv.grandTotal)}</span>
                           </div>
                           <div className="flex gap-1 mt-2" onClick={e => e.stopPropagation()}>
+                            {auditButton(inv)}
                             <button onClick={() => onEdit(inv)} className="flex-1 text-xs py-1 bg-slate-50 hover:bg-blue-50 hover:text-blue-600 rounded transition-colors text-slate-600">{inv.status === 'Cancelled' ? 'View' : 'Edit'}</button>
                             {(inv.status === 'Unpaid' || inv.status === 'Partial Payment') && (
                               <button onClick={() => onRecordPayment(inv)} className="flex-1 text-xs py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded transition-colors">Pay</button>
@@ -533,6 +545,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
         </>
       )}
 
+      {auditViewer}
       {preview && <InvoicePreview invoice={preview} onClose={() => setPreview(null)} />}
     </div>
   );

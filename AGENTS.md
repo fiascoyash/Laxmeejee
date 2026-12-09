@@ -35,3 +35,5 @@
 - Homepage search navigations pass `resetScroll: false` and reveal results with a single scroll; never combine scrollIntoView with a router navigation that resets scroll (that caused the jump-and-snap-back bug).
 - Table QR orders carry the table as a "[Table X]" prefix in the existing order note (src/lib/tableOrders.ts) and are parsed back for the queue, alerts and GST note — no database change needed.
 - Customer feedback uses code-and-phone-authorized RPCs with immutable per-order submissions, private member reads and public aggregates only; docs/customer-reviews-setup.sql is an owner-applied original-backend setup script, never apply it to the unrelated managed database.
+
+- Invoice audit diffs live in `src/legacy/utils/invoiceAudit.ts`; append independent `invoice_audit` entries through existing billing storage on save/payment/cancellation/deletion, never accept editable history or delete retained entries. Independent IDs preserve concurrent entries and deleted-draft history without schema changes.

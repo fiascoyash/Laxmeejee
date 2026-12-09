@@ -34,6 +34,22 @@ beforeEach(() => { localStorage.clear(); observeBillingWrites(); });
 afterEach(() => { controllers.splice(0).forEach(c => c.stop()); observeBillingWrites(); });
 
 describe('billing sync with the owner-created table', () => {
+  it('keeps audit entries shop-scoped and retained after invoice deletion', async () => {
+    const cloud = service();
+    const sync = controller('shop-a', cloud.transport);
+    await sync.start(); await sync.chooseImport(false); await settled(sync);
+    billingStorage.setItem('solar_invoices', JSON.stringify([{ id: 'inv-a' }]));
+    billingStorage.setItem('hisaaboo_invoice_audit', JSON.stringify([{ id: 'log-a', invoiceId: 'inv-a', changes: ['Original → Updated'] }]));
+    await settled(sync);
+    billingStorage.setItem('solar_invoices', '[]');
+    await settled(sync);
+    expect([...cloud.rows.values()]).toContainEqual(row('shop-a', 'invoice_audit', 'log-a', { id: 'log-a', invoiceId: 'inv-a', changes: ['Original → Updated'] }));
+    sync.stop();
+    const other = controller('shop-b', cloud.transport);
+    await other.start(); await other.chooseImport(false); await settled(other);
+    expect(billingStorage.getItem('hisaaboo_invoice_audit')).toBe('[]');
+  });
+
   it('requires confirmation before uploading existing invoices, customers and settings', async () => {
     billingStorage.setItem('solar_invoices', JSON.stringify([{ id: 'inv-1', grandTotal: 1180 }]));
     billingStorage.setItem('solar_customers', JSON.stringify([{ id: 'cust-1', name: 'Asha' }]));
