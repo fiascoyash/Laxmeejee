@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { isActiveInvoice } from '../utils/invoiceLifecycle';
 import { useMemo, useState } from 'react';
 import { DashboardCustomizer, loadCardPrefs, saveCardPrefs } from './DashboardCustomizer';
 import { OnlineStoreHub } from '@/components/tenant/OnlineStoreHub';
@@ -40,6 +41,7 @@ const statusColor: Record<string, string> = {
   Unpaid: 'bg-red-100 text-red-700',
   'Partial Payment': 'bg-amber-100 text-amber-700',
   Draft: 'bg-slate-100 text-slate-600',
+  Cancelled: 'bg-slate-200 text-slate-600',
 };
 
 export function Dashboard({
@@ -52,22 +54,23 @@ export function Dashboard({
   const currentYear = today.getFullYear();
 
   const stats = useMemo(() => {
-    const totalSales = invoices.reduce((s, i) => s + (i.grandTotal || 0), 0);
-    const avgInvoice = invoices.length > 0 ? totalSales / invoices.length : 0;
+    const active = invoices.filter(isActiveInvoice);
+    const totalSales = active.reduce((s, i) => s + (i.grandTotal || 0), 0);
+    const avgInvoice = active.length > 0 ? totalSales / active.length : 0;
 
-    const monthlyInvoices = invoices.filter(i => {
+    const monthlyInvoices = active.filter(i => {
       const d = new Date(i.date);
       return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
     });
     const monthlyRevenue = monthlyInvoices.reduce((s, i) => s + (i.grandTotal || 0), 0);
 
-    const todayInvoices = invoices.filter(i => i.date === todayStr);
+    const todayInvoices = active.filter(i => i.date === todayStr);
     const todaySales = todayInvoices.reduce((s, i) => s + (i.grandTotal || 0), 0);
 
-    const pendingInvoices = invoices.filter(i => i.status !== 'Paid' && i.status !== 'Draft' && (i.grandTotal || 0) - (i.amountPaid || 0) > 0);
+    const pendingInvoices = active.filter(i => i.status !== 'Paid' && i.status !== 'Draft' && (i.grandTotal || 0) - (i.amountPaid || 0) > 0);
     const pendingPayments = pendingInvoices.reduce((s, i) => s + ((i.grandTotal || 0) - (i.amountPaid || 0)), 0);
 
-    const highestInvoice = invoices.reduce((max, i) => (i.grandTotal > (max?.grandTotal || 0) ? i : max), invoices[0] || null);
+    const highestInvoice = active.reduce((max, i) => (i.grandTotal > (max?.grandTotal || 0) ? i : max), active[0] || null);
 
     const monthlyQuotations = quotations.filter(q => {
       const d = new Date(q.date);
@@ -81,7 +84,7 @@ export function Dashboard({
 
     // Top customers by invoice total
     const customerMap = new Map<string, { name: string; total: number; count: number }>();
-    invoices.forEach(inv => {
+    active.forEach(inv => {
       const name = inv.customer.name || 'Unknown';
       const existing = customerMap.get(name) || { name, total: 0, count: 0 };
       customerMap.set(name, { name, total: existing.total + inv.grandTotal, count: existing.count + 1 });
@@ -343,7 +346,7 @@ export function Dashboard({
             <OverviewCard
               label="Today's Sales"
               value={fmt(stats.todaySales)}
-              sub={`${invoices.filter(i => i.date === todayStr).length} invoices`}
+              sub={`${invoices.filter(i => isActiveInvoice(i) && i.date === todayStr).length} invoices`}
               icon={<CalendarDays className="w-4 h-4" />}
               accent="emerald"
             />

@@ -1,4 +1,5 @@
-import type { CompanyProfile, Customer, Product, Quotation, TemplateSettings } from '../types';
+import type { CompanyProfile, Customer, Product, Quotation, TemplateSettings, Invoice } from '../types';
+import { invoiceDocumentLabel } from '../utils/invoiceLifecycle';
 import { UNIT_OPTIONS } from '../types';
 import { calculateProductAmount, numberToWords } from '../utils/storage';
 import { getComplianceItemsForDocument } from '../utils/complianceDisplay';
@@ -7,6 +8,7 @@ interface Props {
   company: CompanyProfile; customer: Customer; quotation: Quotation; products: Product[];
   settings: TemplateSettings; docType: 'invoice' | 'quotation'; docNumber: string; date: string;
   totalTaxable: number; totalCgst: number; totalSgst: number; roundOff: number; grandTotal: number;
+  invoice?: Invoice;
   showGst: boolean; visible: (key: string) => boolean;
 }
 const money = (value: number) => value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -21,8 +23,8 @@ export function TechPosReceipt(p: Props) {
       {settings.showGstin && company.gstNumber && <p>GSTIN: {company.gstNumber}</p>}
       {getComplianceItemsForDocument(company, p.docType).map(item => <p key={item.label}>{item.label}: {item.value}</p>)}
       {settings.showPhone && company.phone && <p>{company.phone}</p>}
-      <h2>{p.docType === 'invoice' ? 'TAX INVOICE' : 'QUOTATION'}</h2>
-      {p.docType === 'invoice' && <p>ORIGINAL FOR RECIPIENT</p>}
+      <h2>{invoiceDocumentLabel(p.docType, p.invoice, company.gstNumber || '')}</h2>
+      {p.docType === 'invoice' && <p>{p.invoice?.status === 'Draft' ? 'DRAFT - NOT VALID FOR PAYMENT' : p.invoice?.status === 'Cancelled' ? 'CANCELLED - NOT VALID FOR PAYMENT' : 'ORIGINAL FOR RECIPIENT'}</p>}
     </header>
     <section className="tech-receipt-meta">
       <div><span>{p.docType === 'invoice' ? 'Invoice No.' : 'Quotation No.'}</span><strong>{p.docNumber}</strong></div>

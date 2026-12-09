@@ -1,4 +1,5 @@
 // @ts-nocheck -- Hisaaboo legacy style
+import { isActiveInvoice } from '../../utils/invoiceLifecycle';
 // "Export GSTR-1 JSON" and "Export Invoice PDFs" actions for the GSTR-1 report. Read-only on invoices.
 import React, { useMemo, useState } from 'react';
 import { FileJson, FileArchive, X, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
@@ -27,7 +28,7 @@ export function selectInvoicesForPdf(invoices, start: string, end: string) {
     if (d < start || d > end || seen.has(i.id)) return false;
     seen.add(i.id); return true;
   }).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  return { included: inRange.filter(i => i.status !== 'Draft'), excluded: inRange.filter(i => i.status === 'Draft') };
+  return { included: inRange.filter(isActiveInvoice), excluded: inRange.filter(i => !isActiveInvoice(i)) };
 }
 
 const currentFy = () => { const d = new Date(); const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
@@ -185,7 +186,7 @@ function PdfExport({ invoices, companyProfile, onClose }) {
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="bg-slate-50 rounded-lg p-2"><div className="text-lg font-semibold">{sel.included.length}</div><div className="text-[11px] text-slate-500">Invoices to export</div></div>
-            <div className="bg-slate-50 rounded-lg p-2"><div className="text-lg font-semibold">{sel.excluded.length}</div><div className="text-[11px] text-slate-500">Drafts excluded</div></div>
+            <div className="bg-slate-50 rounded-lg p-2"><div className="text-lg font-semibold">{sel.excluded.length}</div><div className="text-[11px] text-slate-500">Drafts / cancelled excluded</div></div>
             <div className="bg-slate-50 rounded-lg p-2"><div className="text-lg font-semibold">{formatCurrency(total)}</div><div className="text-[11px] text-slate-500">Total value</div></div>
           </div>
           {sel.included.length === 0 ? (
@@ -194,7 +195,7 @@ function PdfExport({ invoices, companyProfile, onClose }) {
             <div className="border border-slate-200 rounded-lg max-h-48 overflow-y-auto">
               <table className="w-full text-xs"><tbody>
                 {sel.included.map(i => <tr key={i.id} className="border-b border-slate-100"><td className="px-3 py-1.5 font-medium">{i.invoiceNumber}</td><td className="px-3 py-1.5">{formatDate(i.date)}</td><td className="px-3 py-1.5 text-right">{formatCurrency(i.grandTotal)}</td></tr>)}
-                {sel.excluded.map(i => <tr key={i.id} className="border-b border-slate-100 text-slate-400"><td className="px-3 py-1.5">{i.invoiceNumber}</td><td className="px-3 py-1.5">{formatDate(i.date)}</td><td className="px-3 py-1.5 text-right">Draft — excluded</td></tr>)}
+                {sel.excluded.map(i => <tr key={i.id} className="border-b border-slate-100 text-slate-400"><td className="px-3 py-1.5">{i.invoiceNumber}</td><td className="px-3 py-1.5">{formatDate(i.date)}</td><td className="px-3 py-1.5 text-right">{i.status} — excluded</td></tr>)}
               </tbody></table>
             </div>
           )}

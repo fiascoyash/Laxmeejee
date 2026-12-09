@@ -3,6 +3,7 @@ import { Invoice, InvoiceStatus, Customer, Product, ProductCatalogItem, CompanyP
 import { CustomerDetails } from './CustomerDetails';
 import { ProductTable } from './ProductTable';
 import { TermsEditor } from './TermsEditor';
+import { canDeleteInvoice } from '../utils/invoiceLifecycle';
 import { useState } from 'react';
 import { Save, FileDown, Eye, Calendar, AlertCircle, Package, Trash2, PenTool, FileText, IndianRupee, Printer } from 'lucide-react';
 
@@ -29,12 +30,14 @@ const STATUS_COLORS: Record<InvoiceStatus, string> = {
   'Unpaid': 'bg-red-100 text-red-700',
   'Partial Payment': 'bg-amber-100 text-amber-700',
   'Paid': 'bg-green-100 text-green-700',
+  'Cancelled': 'bg-slate-200 text-slate-600',
 };
 
 export function InvoiceForm({
   invoice,
   allInvoices,
   catalog,
+  companyProfile,
   selectedTemplate,
   onChange,
   onSave,
@@ -59,6 +62,24 @@ export function InvoiceForm({
 
   const isDuplicateInvoiceNumber = !!invoice.invoiceNumber &&
     allInvoices.some(i => i.id !== invoice.id && i.invoiceNumber === invoice.invoiceNumber);
+
+  if (invoice.status === 'Cancelled') return <div className="max-w-5xl mx-auto space-y-4">
+    <h2 className="text-xl font-bold">Cancelled invoice {invoice.invoiceNumber}</h2>
+    <div className="border rounded-lg bg-slate-50 p-4 space-y-2">
+      <p>This invoice is read-only, excluded from sales and GST totals, and has no collectible balance.</p>
+      <p><strong>Reason:</strong> {invoice.cancellation?.reason}</p>
+      <p><strong>Cancelled:</strong> {invoice.cancellation?.cancelledAt ? new Date(invoice.cancellation.cancelledAt).toLocaleString() : '—'}</p>
+      <p><strong>Stock:</strong> {invoice.cancellation?.restoreStock ? 'Restored' : 'Not restored'}</p>
+      <p><strong>Received before cancellation:</strong> ₹{(invoice.cancellation?.receivedAmount || 0).toLocaleString('en-IN')} · {invoice.cancellation?.paymentResolution.replaceAll('_', ' ')}</p>
+      <p>{invoice.cancellation?.paymentNote}</p>
+      <p>Original invoice total: ₹{invoice.grandTotal.toLocaleString('en-IN')}. Original payment records are retained; Hisaaboo has not sent a refund.</p>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <button onClick={onPreview} className="px-4 py-2 border rounded-md">Preview cancelled invoice</button>
+      <button onClick={() => onExportPDF(['original'])} className="px-4 py-2 border rounded-md">Export cancelled PDF</button>
+      <button onClick={onCancel} className="px-4 py-2 border rounded-md">Back to invoices</button>
+    </div>
+  </div>;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -151,6 +172,8 @@ export function InvoiceForm({
             <input
               type="text"
               value={invoice.invoiceNumber}
+              readOnly={isExisting && !canDeleteInvoice(invoice, companyProfile.gstNumber || '')}
+              title={isExisting && !canDeleteInvoice(invoice, companyProfile.gstNumber || '') ? 'Issued invoice number is locked' : undefined}
               onChange={(e) => update({ invoiceNumber: e.target.value })}
               className={`w-full px-3 py-2 border rounded-md focus:ring-2 font-mono ${
                 isDuplicateInvoiceNumber

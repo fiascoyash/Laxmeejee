@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { isActiveInvoice, invoiceOutstanding } from '../utils/invoiceLifecycle';
 import { useState, useMemo } from 'react';
 import {
   X, Phone, MapPin, FileText, Receipt, IndianRupee, CreditCard,
@@ -30,6 +31,7 @@ const statusColors: Record<string, string> = {
   'Partial Payment': 'bg-amber-100 text-amber-700',
   Unpaid: 'bg-red-100 text-red-700',
   Draft: 'bg-slate-100 text-slate-600',
+  Cancelled: 'bg-slate-200 text-slate-600',
 };
 
 type Tab = 'summary' | 'ledger' | 'invoices';
@@ -41,8 +43,8 @@ export function CustomerHistory({
   const [tab, setTab] = useState<Tab>('summary');
 
   const stats = useMemo(() => {
-    const totalBilled = invoices.reduce((s, i) => s + i.grandTotal, 0);
-    const totalReceived = invoices.reduce((s, i) => s + (i.amountPaid || 0), 0);
+    const totalBilled = invoices.filter(isActiveInvoice).reduce((s, i) => s + i.grandTotal, 0);
+    const totalReceived = invoices.filter(isActiveInvoice).reduce((s, i) => s + (i.amountPaid || 0), 0);
     const noteAdj = notes.reduce((s, n) => s + (n.noteType === 'Debit Note' ? n.grandTotal : -n.grandTotal), 0);
     const totalOutstanding = Math.max(0, totalBilled + noteAdj - totalReceived);
 
@@ -74,7 +76,7 @@ export function CustomerHistory({
     };
 
     const entries: Entry[] = [
-      ...invoices.map(i => ({
+      ...invoices.filter(isActiveInvoice).map(i => ({
         date: i.date,
         particular: `Invoice to ${i.customer.name || customer.name}`,
         invoiceNumber: i.invoiceNumber,
@@ -87,10 +89,10 @@ export function CustomerHistory({
         const inv = invoices.find(i => i.id === p.invoiceId);
         return {
           date: p.date,
-          particular: `Payment · ${PAYMENT_MODE_LABELS[p.mode]}${p.reference ? ` · ${p.reference}` : ''}`,
+          particular: `${inv?.status === 'Cancelled' ? 'Cancelled invoice receipt (historical only)' : 'Payment'} · ${PAYMENT_MODE_LABELS[p.mode]}${p.reference ? ` · ${p.reference}` : ''}`,
           invoiceNumber: inv?.invoiceNumber || '',
           debit: 0,
-          credit: p.amount,
+          credit: inv && !isActiveInvoice(inv) ? 0 : p.amount,
           type: 'payment' as const,
         };
       }),
@@ -313,7 +315,7 @@ export function CustomerHistory({
                   .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                   .map(inv => {
                     const amountPaid = inv.amountPaid || 0;
-                    const outstanding = Math.max(0, inv.grandTotal - amountPaid);
+                    const outstanding = invoiceOutstanding(inv);
                     return (
                       <div key={inv.id} className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 hover:shadow-sm transition-all">
                         <div className="flex items-start justify-between mb-3">

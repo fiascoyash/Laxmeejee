@@ -1,6 +1,8 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
 import { billingStorage } from '@/lib/billing-cache';
 import { addTechTemplates } from './techTemplates';
+import { canDeleteInvoice, isActiveInvoice, prepareCancellation } from './invoiceLifecycle';
+import { loadNotes } from './creditDebitNotes';
 import {
   CompanyProfile, Product, ProductCatalogItem, Quotation, QuotationTemplate, TableColumn,
   Invoice, InvoiceStatus, NumberingSettings, GstMode, CustomerData,
@@ -248,6 +250,16 @@ export const storage = {
   saveInvoice: (invoice: Invoice): void => {
     const invoices = storage.getInvoices();
     const existingIndex = invoices.findIndex(i => i.id === invoice.id);
+    const existing = invoices[existingIndex];
+    if (existing?.status === 'Cancelled') throw new Error('Cancelled invoices are read-only.');
+    if (invoice.status === 'Cancelled') throw new Error('Use the cancellation workflow.');
+    if (invoices.some(i => i.id !== invoice.id && i.invoiceNumber.trim().toUpperCase() === invoice.invoiceNumber.trim().toUpperCase()))
+      throw new Error('Invoice number already exists.');
+    if (existing && isActiveInvoice(existing) && !canDeleteInvoice(existing, storage.getCompanyProfile().gstNumber || '') &&
+        (invoice.status === 'Draft' || invoice.invoiceNumber !== existing.invoiceNumber))
+      throw new Error('Issued invoice numbers and issuance cannot be changed.');
+    if (isActiveInvoice(invoice)) invoice = { ...invoice,
+      companyGstinAtIssue: existing?.companyGstinAtIssue ?? invoice.companyGstinAtIssue ?? storage.getCompanyProfile().gstNumber ?? '' };
     if (existingIndex >= 0) {
       invoices[existingIndex] = { ...invoice, updatedAt: new Date().toISOString() };
     } else {
@@ -255,17 +267,34 @@ export const storage = {
     }
     billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
     // Lets the shop layer mark a linked pickup order as collected once it is billed.
-    if (invoice.sourcePickupOrderId && invoice.status !== 'Draft') {
+    if (invoice.sourcePickupOrderId && isActiveInvoice(invoice)) {
       try { window.dispatchEvent(new CustomEvent('hisaaboo:invoice-saved', { detail: { orderId: invoice.sourcePickupOrderId, invoiceNumber: invoice.invoiceNumber } })); } catch { /* ignore */ }
     }
   },
 
   deleteInvoice: (id: string): void => {
+    const invoice = storage.getInvoiceById(id);
+    if (invoice && !canDeleteInvoice(invoice, storage.getCompanyProfile().gstNumber || ''))
+      throw new Error('Issued invoices must be cancelled, not deleted.');
     const invoices = storage.getInvoices().filter(i => i.id !== id);
     billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
     // Also remove all payment records for this invoice
     const payments = storage.getPayments().filter(p => p.invoiceId !== id);
     billingStorage.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, JSON.stringify(payments));
+  },
+
+  cancelInvoice: (id: string, input: Pick<NonNullable<Invoice['cancellation']>, 'reason' | 'restoreStock' | 'paymentResolution' | 'paymentNote'>): Invoice => {
+    const invoices = storage.getInvoices();
+    const index = invoices.findIndex(i => i.id === id);
+    if (index < 0) throw new Error('Invoice no longer exists.');
+    if (loadNotes().some(n => n.originalInvoiceId === id))
+      throw new Error('This invoice already has credit/debit notes. Use its existing adjustment workflow instead of cancelling it to avoid counting adjustments twice.');
+    const invoice = invoices[index];
+    const received = Math.max(invoice.amountPaid || 0, storage.getInvoiceAmountPaid(id));
+    const cancelled = prepareCancellation(invoice, input, received);
+    invoices[index] = { ...cancelled, companyGstinAtIssue: invoice.companyGstinAtIssue ?? storage.getCompanyProfile().gstNumber ?? '', updatedAt: new Date().toISOString() };
+    billingStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
+    return invoices[index];
   },
 
   duplicateInvoice: (id: string): Invoice | null => {
@@ -281,6 +310,10 @@ export const storage = {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       status: 'Draft',
+      amountPaid: 0,
+      cancellation: undefined,
+      companyGstinAtIssue: undefined,
+      sourcePickupOrderId: undefined,
       sourceQuotationId: undefined,
       sourceQuotationNumber: undefined,
     };
@@ -500,12 +533,15 @@ export const storage = {
   },
 
   addPayment: (payment: InvoicePayment): void => {
+    if (storage.getInvoiceById(payment.invoiceId)?.status === 'Cancelled') throw new Error('Cancelled invoices cannot receive payments.');
     const payments = storage.getPayments();
     payments.unshift(payment);
     billingStorage.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, JSON.stringify(payments));
   },
 
   deletePayment: (id: string): void => {
+    const payment = storage.getPayments().find(p => p.id === id);
+    if (payment && storage.getInvoiceById(payment.invoiceId)?.status === 'Cancelled') throw new Error('Cancelled invoice payment history is read-only.');
     const payments = storage.getPayments().filter(p => p.id !== id);
     billingStorage.setItem(STORAGE_KEYS.INVOICE_PAYMENTS, JSON.stringify(payments));
   },
@@ -533,6 +569,7 @@ export const storage = {
     const idx = invoices.findIndex(i => i.id === invoiceId);
     if (idx === -1) return;
     const inv = invoices[idx];
+    if (inv.status === 'Cancelled') return;
     const amountPaid = storage.getInvoiceAmountPaid(invoiceId);
     const status = storage.computeInvoiceStatus(amountPaid, inv.grandTotal, inv.status === 'Draft');
     invoices[idx] = { ...inv, amountPaid, status, updatedAt: new Date().toISOString() };
@@ -667,11 +704,12 @@ export const bulkMarkInvoicesPaid = (ids: string[]): void => {
   const today = now.split('T')[0];
 
   // Clear any existing payments for these invoices, then create one full-payment record each
-  const existingPayments = storage.getPayments().filter(p => !ids.includes(p.invoiceId));
+  const eligibleIds = new Set(invoices.filter(i => ids.includes(i.id) && isActiveInvoice(i) && i.status !== 'Paid').map(i => i.id));
+  const existingPayments = storage.getPayments().filter(p => !eligibleIds.has(p.invoiceId));
   const newPayments: InvoicePayment[] = [];
 
   const updated = invoices.map(inv => {
-    if (!ids.includes(inv.id) || inv.status === 'Draft' || inv.status === 'Paid') return inv;
+    if (!eligibleIds.has(inv.id)) return inv;
     newPayments.push({
       id: generateId(),
       invoiceId: inv.id,

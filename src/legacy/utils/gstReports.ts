@@ -1,4 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
+import { isActiveInvoice } from './invoiceLifecycle';
 import { Invoice, Product, GstMode } from '../types';
 import { calculateProductAmount, calculateTaxableAmount, calculateGstAmount, roundTo2 } from './storage';
 
@@ -225,9 +226,9 @@ export const calculateGstDashboard = (
   let sgst = 0;
   let igst = 0;
   let taxFreeSales = 0;
-  let totalInvoices = invoices.length;
+  let totalInvoices = invoices.filter(isActiveInvoice).length;
 
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
 
@@ -271,7 +272,7 @@ export const calculateGstRateSummary = (
     invoiceSet: Set<string>;
   }>();
 
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
 
@@ -342,7 +343,7 @@ export const calculateHsnSacSummary = (
     invoiceSet: Set<string>;
   }>();
 
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
 
@@ -383,7 +384,7 @@ export const generateSalesRegister = (
   invoices: Invoice[],
   companyGstin: string
 ): SalesRegisterEntry[] => {
-  return invoices.map(invoice => {
+  return invoices.filter(isActiveInvoice).map(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
 
@@ -429,7 +430,7 @@ export const generateGstr1Report = (
   const b2b: Gstr1B2BEntry[] = [];
   const b2c: Gstr1B2BEntry[] = [];
 
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const hasGstin = !!(invoice.customer.gstNumber && invoice.customer.gstNumber.length >= 15);
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
@@ -583,7 +584,7 @@ export const validateInvoices = (
 
   // 2. Check for Missing GSTIN (for B2B customers)
   const missingGstin: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     // If customer has a business-like name pattern or high value, they should have GSTIN
     // For now, check if invoice is B2B (high value) but missing GSTIN
     const hasGstInProducts = invoice.products.some(p => p.gstPercent > 0);
@@ -606,7 +607,7 @@ export const validateInvoices = (
 
   // 3. Check for Missing Customer Name
   const missingCustomerName: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     if (!invoice.customer.name || invoice.customer.name.trim() === '') {
       missingCustomerName.push(invoice.id);
     }
@@ -623,7 +624,7 @@ export const validateInvoices = (
 
   // 4. Check for Missing HSN/SAC
   const missingHsn: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const hasProductsMissingHsn = invoice.products.some(
       p => !p.hsnSacCode || p.hsnSacCode.trim() === ''
     );
@@ -643,7 +644,7 @@ export const validateInvoices = (
 
   // 5. Check for Missing GST Rate
   const missingGstRate: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const hasMissingGst = invoice.products.some(
       p => p.gstPercent === undefined || p.gstPercent === null
     );
@@ -663,7 +664,7 @@ export const validateInvoices = (
 
   // 6. Check for Invalid GST Calculation
   const invalidGstCalc: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const gstMode = invoice.gstMode || 'inclusive';
     const isInter = isInterState(companyGstin, invoice.customer.gstNumber || '');
 
@@ -699,7 +700,7 @@ export const validateInvoices = (
 
   // 7. Check for Missing Invoice Date
   const missingInvoiceDate: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     if (!invoice.date || invoice.date.trim() === '') {
       missingInvoiceDate.push(invoice.id);
     }
@@ -716,7 +717,7 @@ export const validateInvoices = (
 
   // 8. Check for Missing Invoice Number
   const missingInvoiceNumber: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     if (!invoice.invoiceNumber || invoice.invoiceNumber.trim() === '') {
       missingInvoiceNumber.push(invoice.id);
     }
@@ -733,7 +734,7 @@ export const validateInvoices = (
 
   // 9. Check for Zero Tax Invoice
   const zeroTaxInvoices: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     const hasTaxableProducts = invoice.products.some(p => p.gstPercent > 0);
     const totalGst = invoice.totalCgst + invoice.totalSgst;
     if (hasTaxableProducts && totalGst === 0) {
@@ -752,7 +753,7 @@ export const validateInvoices = (
 
   // 10. Check for Missing Customer State
   const missingCustomerState: string[] = [];
-  invoices.forEach(invoice => {
+  invoices.filter(isActiveInvoice).forEach(invoice => {
     // Check if district is present (used as state indicator in this system)
     if (!invoice.customer.district || invoice.customer.district.trim() === '') {
       missingCustomerState.push(invoice.id);

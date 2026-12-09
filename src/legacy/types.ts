@@ -568,7 +568,7 @@ export interface NumberingSettings {
   invoiceNextNumber: number;
 }
 
-export type InvoiceStatus = 'Draft' | 'Unpaid' | 'Partial Payment' | 'Paid';
+export type InvoiceStatus = 'Draft' | 'Unpaid' | 'Partial Payment' | 'Paid' | 'Cancelled';
 
 export type PaymentMode = 'cash' | 'upi' | 'bank_transfer' | 'cheque' | 'card' | 'other';
 
@@ -607,6 +607,15 @@ export interface Invoice {
   grandTotal: number;
   status: InvoiceStatus;
   amountPaid?: number;   // sum of all recorded payments (cached)
+  companyGstinAtIssue?: string;
+  cancellation?: {
+    reason: string;
+    cancelledAt: string;
+    restoreStock: boolean;
+    receivedAmount: number;
+    paymentResolution: 'none' | 'refund_pending' | 'refunded_externally';
+    paymentNote: string;
+  };
   notes?: string;
   signature?: string;       // Signature image URL
   paymentQr?: string;       // QR Code image URL

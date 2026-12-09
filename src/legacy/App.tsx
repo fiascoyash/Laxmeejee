@@ -25,6 +25,9 @@ import { TemplatePreview } from './components/TemplatePreview';
 import { TemplateSelection } from './components/TemplateSelection';
 import { InvoiceForm } from './components/InvoiceForm';
 import { InvoiceList } from './components/InvoiceList';
+import { CancelInvoiceDialog } from './components/CancelInvoiceDialog';
+import { DeleteDraftInvoiceDialog } from './components/DeleteDraftInvoiceDialog';
+import { canDeleteInvoice } from './utils/invoiceLifecycle';
 import { LiveItcStrip, type GstWalletDestination } from './components/gst/LiveItcStrip';
 import { NumberingSettingsPanel } from './components/NumberingSettings';
 import { CustomerList } from './components/CustomerList';
@@ -145,6 +148,8 @@ function App() {
   const [noteDraft, setNoteDraft] = useState<{ invoice: Invoice; noteType: string } | null>(null);
   const [isExistingCustomer, setIsExistingCustomer] = useState(false);
   const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
+  const [cancellingInvoice, setCancellingInvoice] = useState<Invoice | null>(null);
+  const [deletingDraftIds, setDeletingDraftIds] = useState<string[] | null>(null);
   // Invoice that passed validation and is awaiting a save decision (Draft /
   // Unpaid / Receive payment / Mark fully paid). The decision modal reads from
   // this; applyPaymentDecision performs the actual save once chosen.
@@ -494,7 +499,10 @@ function App() {
     })();
   };
 
-  const handleRecordPayment = (invoice: Invoice) => setPaymentInvoice(invoice);
+  const handleRecordPayment = (invoice: Invoice) => {
+    if (storage.getInvoiceById(invoice.id)?.status === 'Cancelled') { notify('Cancelled invoices cannot receive payments.'); return; }
+    setPaymentInvoice(invoice);
+  };
 
   // Reset quotation form - keeps last used column configuration
   const resetForm = () => {
@@ -684,6 +692,7 @@ function App() {
   // Receive payment / Mark fully paid). The invoice is NOT persisted here.
   const saveInvoice = () => {
     if (!editingInvoice) return;
+    if (storage.getInvoiceById(editingInvoice.id)?.status === 'Cancelled') { notify('Cancelled invoices are read-only.'); return; }
     if (!editingInvoice.customer.name) {
       invalidField('customerName', 'Please enter the customer name');
       return;
@@ -1088,19 +1097,32 @@ function App() {
 
   // Delete invoice
   const deleteInvoice = (id: string) => {
-    if (confirm('Are you sure you want to delete this invoice?')) {
-      restoreStockForInvoices([id]);
-      storage.deleteInvoice(id);
-      setInvoices(storage.getInvoices());
+    const invoice = storage.getInvoiceById(id);
+    if (!invoice) return;
+    if (!canDeleteInvoice(invoice, companyProfile.gstNumber || '')) {
+      if (invoice.status !== 'Cancelled') setCancellingInvoice(invoice);
+      return;
     }
+    setDeletingDraftIds([id]);
   };
 
   const handleBulkDeleteInvoices = (ids: string[]) => {
-    if (confirm(`Delete ${ids.length} invoice${ids.length !== 1 ? 's' : ''}? This cannot be undone.`)) {
-      restoreStockForInvoices(ids);
-      ids.forEach(id => storage.deleteInvoice(id));
-      setInvoices(storage.getInvoices());
+    if (ids.some(id => { const inv = storage.getInvoiceById(id); return inv && !canDeleteInvoice(inv, companyProfile.gstNumber || ''); })) {
+      notify('Selection contains protected invoices. Cancel issued invoices individually.'); return;
     }
+    if (ids.length) setDeletingDraftIds(ids);
+  };
+
+  const confirmDeleteDrafts = () => {
+    if (!deletingDraftIds?.length) return;
+    // Re-read all statuses before any stock or record change; a sync may have issued a draft.
+    const drafts = deletingDraftIds.map(id => storage.getInvoiceById(id));
+    if (drafts.some(invoice => !invoice || !canDeleteInvoice(invoice)))
+      throw new Error('The selection changed. Only existing drafts can be deleted. Close this dialog and review the invoices.');
+    restoreStockForInvoices(deletingDraftIds);
+    deletingDraftIds.forEach(id => storage.deleteInvoice(id));
+    setInvoices(storage.getInvoices());
+    setDeletingDraftIds(null);
   };
 
   const handleBulkMarkPaid = (ids: string[]) => {
@@ -2209,6 +2231,8 @@ function App() {
                 invoices={invoices}
                 onEdit={editInvoice}
                 onDelete={deleteInvoice}
+                companyGstin={companyProfile.gstNumber || ''}
+                onCancelInvoice={setCancellingInvoice}
                 onDuplicate={duplicateInvoice}
                 onRecordPayment={handleRecordPayment}
                 onBulkDelete={handleBulkDeleteInvoices}
@@ -2501,6 +2525,27 @@ function App() {
           </div>
         </div>
       )}
+
+      {deletingDraftIds && <DeleteDraftInvoiceDialog
+        count={deletingDraftIds.length}
+        onClose={() => setDeletingDraftIds(null)}
+        onConfirm={confirmDeleteDrafts}
+      />}
+
+      {cancellingInvoice && <CancelInvoiceDialog
+        invoice={cancellingInvoice}
+        receivedAmount={Math.max(cancellingInvoice.amountPaid || 0, storage.getInvoiceAmountPaid(cancellingInvoice.id))}
+        onClose={() => setCancellingInvoice(null)}
+        onConfirm={input => {
+          const cancelled = storage.cancelInvoice(cancellingInvoice.id, input);
+          if (input.restoreStock) restoreStockForInvoices([cancelled.id]);
+          setInvoices(storage.getInvoices());
+          setEditingInvoice(prev => prev?.id === cancelled.id ? cancelled : prev);
+          setPaymentInvoice(prev => prev?.id === cancelled.id ? null : prev);
+          setCancellingInvoice(null);
+          notify(`Invoice ${cancelled.invoiceNumber} cancelled. No refund has been sent by Hisaaboo.`);
+        }}
+      />}
 
       {/* Template Builder Modal */}
       {showTemplateBuilder && (

@@ -1,5 +1,6 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
 import { Invoice, InvoiceStatus } from '../types';
+import { canDeleteInvoice, isActiveInvoice, invoiceOutstanding, invoiceDocumentLabel } from '../utils/invoiceLifecycle';
 import {
   FileText, Trash2, Copy, Undo2, PlusCircle, CreditCard as Edit, Eye, X, Calendar, User,
   Search, XCircle, IndianRupee, LayoutList, LayoutGrid, Table2, Kanban,
@@ -18,18 +19,21 @@ const PREFS_KEY = 'laxmeejee_invoice_list_prefs';
 const DEFAULT_PREFS: ListPrefs = { viewMode: 'detailed', pageSize: 20, sortField: 'date', sortDir: 'desc' };
 const PAGE_SIZES = [10, 20, 50, 100];
 
-const STATUS_ORDER: Record<InvoiceStatus, number> = { Draft: 0, Unpaid: 1, 'Partial Payment': 2, Paid: 3 };
+const STATUS_ORDER: Record<InvoiceStatus, number> = { Draft: 0, Unpaid: 1, 'Partial Payment': 2, Paid: 3, Cancelled: 4 };
 const STATUS_PILL: Record<InvoiceStatus, string> = {
   Draft: 'bg-slate-100 text-slate-700',
   Unpaid: 'bg-red-100 text-red-700',
   'Partial Payment': 'bg-amber-100 text-amber-700',
   Paid: 'bg-green-100 text-green-700',
+  Cancelled: 'bg-slate-200 text-slate-600',
 };
 
 interface Props {
   invoices: Invoice[];
   onEdit: (invoice: Invoice) => void;
   onDelete: (id: string) => void;
+  companyGstin?: string;
+  onCancelInvoice?: (invoice: Invoice) => void;
   onDuplicate: (id: string) => void;
   onRecordPayment: (invoice: Invoice) => void;
   onBulkDelete?: (ids: string[]) => void;
@@ -40,7 +44,7 @@ interface Props {
 const fmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2 });
 const fmtShort = (n: number) => n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
-export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordPayment, onBulkDelete, onBulkMarkPaid, onIssueNote }: Props) {
+export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordPayment, onBulkDelete, onBulkMarkPaid, onIssueNote, companyGstin = '', onCancelInvoice }: Props) {
   const [prefs, setPrefs] = useState<ListPrefs>(() => {
     try { const s = localStorage.getItem(PREFS_KEY); return s ? { ...DEFAULT_PREFS, ...JSON.parse(s) } : DEFAULT_PREFS; }
     catch { return DEFAULT_PREFS; }
@@ -95,7 +99,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
         case 'date': return d * a.date.localeCompare(b.date);
         case 'dueDate': return d * (a.dueDate || '').localeCompare(b.dueDate || '');
         case 'grandTotal': return d * (a.grandTotal - b.grandTotal);
-        case 'outstanding': return d * (Math.max(0, a.grandTotal - (a.amountPaid || 0)) - Math.max(0, b.grandTotal - (b.amountPaid || 0)));
+        case 'outstanding': return d * (invoiceOutstanding(a) - invoiceOutstanding(b));
         case 'status': return d * (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
         default: return 0;
       }
@@ -108,8 +112,8 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
     partial: filtered.filter(i => i.status === 'Partial Payment').length,
     unpaid: filtered.filter(i => i.status === 'Unpaid').length,
     draft: filtered.filter(i => i.status === 'Draft').length,
-    revenue: filtered.reduce((s, i) => s + (i.amountPaid || 0), 0),
-    outstanding: filtered.reduce((s, i) => s + Math.max(0, i.grandTotal - (i.amountPaid || 0)), 0),
+    revenue: filtered.filter(isActiveInvoice).reduce((s, i) => s + (i.amountPaid || 0), 0),
+    outstanding: filtered.reduce((s, i) => s + invoiceOutstanding(i), 0),
   }), [filtered]);
 
   const ps = prefs.pageSize;
@@ -137,6 +141,17 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
       {selected.has(id) ? <CheckSquare2 className="w-4 h-4 text-blue-600" /> : <Square className="w-4 h-4 text-slate-300 hover:text-slate-500" />}
     </button>
   );
+
+  const deletableSelected = invoices.filter(i => selected.has(i.id) && canDeleteInvoice(i, companyGstin)).map(i => i.id);
+  const payableSelected = invoices.filter(i => selected.has(i.id) && isActiveInvoice(i) && i.status !== 'Paid').map(i => i.id);
+  const LifecycleAction = ({ invoice, className, iconClass }) => {
+    if (invoice.status === 'Cancelled') return null;
+    const deletable = canDeleteInvoice(invoice, companyGstin);
+    return <button onClick={() => deletable ? onDelete(invoice.id) : onCancelInvoice?.(invoice)} className={className}
+      title={deletable ? 'Delete' : 'Cancel Invoice'} aria-label={deletable ? 'Delete' : 'Cancel Invoice'}>
+      {deletable ? <Trash2 className={iconClass} /> : <XCircle className={iconClass} />}
+    </button>;
+  };
 
   if (invoices.length === 0) {
     return (
@@ -207,7 +222,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
       {/* Filter Chips */}
       <div className="flex flex-wrap gap-1.5 items-center">
         <Filter className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-        {(['all', 'Draft', 'Unpaid', 'Partial Payment', 'Paid'] as const).map(s => (
+        {(['all', 'Draft', 'Unpaid', 'Partial Payment', 'Paid', 'Cancelled'] as const).map(s => (
           <button key={s} onClick={() => setStatusF(s)}
             className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${statusF === s ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-300 hover:border-blue-400'}`}>
             {s === 'all' ? 'All Status' : s}
@@ -243,10 +258,11 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5">
           <span className="text-sm font-semibold text-blue-700">{selected.size} selected</span>
+          {selected.size > deletableSelected.length && <span className="text-xs text-slate-600">Protected invoices cannot be bulk deleted.</span>}
           <button onClick={() => setSelected(new Set())} className="text-xs text-blue-500 hover:text-blue-700">Clear</button>
           <div className="flex-1" />
-          {onBulkMarkPaid && (
-            <button onClick={() => { onBulkMarkPaid(Array.from(selected)); setSelected(new Set()); }}
+          {onBulkMarkPaid && payableSelected.length > 0 && (
+            <button onClick={() => { onBulkMarkPaid(payableSelected); setSelected(new Set()); }}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white rounded-md text-xs font-medium hover:bg-emerald-700 transition-colors">
               <CheckCircle2 className="w-3.5 h-3.5" /> Mark Paid
             </button>
@@ -255,10 +271,10 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
             className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-600 text-white rounded-md text-xs font-medium hover:bg-slate-700 transition-colors">
             <Printer className="w-3.5 h-3.5" /> Print
           </button>
-          {onBulkDelete && (
-            <button onClick={() => { onBulkDelete(Array.from(selected)); setSelected(new Set()); }}
+          {onBulkDelete && deletableSelected.length > 0 && (
+            <button onClick={() => { onBulkDelete(deletableSelected); setSelected(new Set()); }}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded-md text-xs font-medium hover:bg-red-700 transition-colors">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+              <Trash2 className="w-3.5 h-3.5" /> Delete {deletableSelected.length} eligible
             </button>
           )}
         </div>
@@ -308,13 +324,13 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                             <button onClick={() => onRecordPayment(inv)} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded" title="Record Payment"><IndianRupee className="w-3.5 h-3.5" /></button>
                           )}
                           <button onClick={() => setPreview(inv)} className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded" title="Preview"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title="Edit"><Edit className="w-3.5 h-3.5" /></button>
-                          {onIssueNote && inv.status !== 'Draft' && (<>
+                          <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-3.5 h-3.5" /></button>
+                          {onIssueNote && isActiveInvoice(inv) && (<>
                             <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-3.5 h-3.5" /></button>
                             <button onClick={() => onIssueNote(inv, 'Debit Note')} className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded" title="Issue Debit Note" aria-label="Issue Debit Note"><PlusCircle className="w-3.5 h-3.5" /></button>
                           </>)}
                           <button onClick={() => onDuplicate(inv.id)} className="p-1.5 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded" title="Duplicate"><Copy className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => onDelete(inv.id)} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <LifecycleAction invoice={inv} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded" iconClass="w-3.5 h-3.5" />
                         </div>
                       </td>
                     </tr>
@@ -329,7 +345,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
             <div className="grid gap-3">
               {paginated.map(inv => {
                 const paid = inv.amountPaid || 0;
-                const outstanding = Math.max(0, inv.grandTotal - paid);
+                const outstanding = invoiceOutstanding(inv);
                 return (
                   <div key={inv.id} className={`bg-white rounded-lg shadow-sm border p-4 hover:shadow-md transition-shadow ${selected.has(inv.id) ? 'border-blue-400 bg-blue-50/30' : 'border-slate-200'}`}>
                     <div className="flex justify-between items-start gap-2">
@@ -360,13 +376,13 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                           <button onClick={() => onRecordPayment(inv)} className="p-2 text-white bg-emerald-500 hover:bg-emerald-600 rounded-lg transition-colors" title="Record Payment"><IndianRupee className="w-4 h-4" /></button>
                         )}
                         <button onClick={() => setPreview(inv)} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Preview"><Eye className="w-4 h-4" /></button>
-                        <button onClick={() => onEdit(inv)} className="p-2 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title="Edit"><Edit className="w-4 h-4" /></button>
-                        {onIssueNote && inv.status !== 'Draft' && (<>
+                        <button onClick={() => onEdit(inv)} className="p-2 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-4 h-4" /></button>
+                        {onIssueNote && isActiveInvoice(inv) && (<>
                           <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-4 h-4" /></button>
                           <button onClick={() => onIssueNote(inv, 'Debit Note')} className="p-2 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded" title="Issue Debit Note" aria-label="Issue Debit Note"><PlusCircle className="w-4 h-4" /></button>
                         </>)}
                         <button onClick={() => onDuplicate(inv.id)} className="p-2 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors" title="Duplicate"><Copy className="w-4 h-4" /></button>
-                        <button onClick={() => onDelete(inv.id)} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                        <LifecycleAction invoice={inv} className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" iconClass="w-4 h-4" />
                       </div>
                     </div>
                   </div>
@@ -400,7 +416,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                   <tbody className="divide-y divide-slate-100">
                     {paginated.map(inv => {
                       const paid = inv.amountPaid || 0;
-                      const outstanding = Math.max(0, inv.grandTotal - paid);
+                      const outstanding = invoiceOutstanding(inv);
                       return (
                         <tr key={inv.id} className={`hover:bg-slate-50 transition-colors ${selected.has(inv.id) ? 'bg-blue-50' : ''}`}>
                           <td className="px-3 py-2.5 text-center"><SelBox id={inv.id} /></td>
@@ -419,13 +435,13 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                                 <button onClick={() => onRecordPayment(inv)} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded" title="Record Payment"><IndianRupee className="w-3.5 h-3.5" /></button>
                               )}
                               <button onClick={() => setPreview(inv)} className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded" title="Preview"><Eye className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title="Edit"><Edit className="w-3.5 h-3.5" /></button>
-                              {onIssueNote && inv.status !== 'Draft' && (<>
+                              <button onClick={() => onEdit(inv)} className="p-1.5 text-slate-500 hover:text-green-600 hover:bg-green-50 rounded" title={inv.status === 'Cancelled' ? 'View cancelled invoice' : 'Edit'}><Edit className="w-3.5 h-3.5" /></button>
+                              {onIssueNote && isActiveInvoice(inv) && (<>
                                 <button onClick={() => onIssueNote(inv, 'Credit Note')} className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded" title="Issue Credit Note" aria-label="Issue Credit Note"><Undo2 className="w-3.5 h-3.5" /></button>
                                 <button onClick={() => onIssueNote(inv, 'Debit Note')} className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded" title="Issue Debit Note" aria-label="Issue Debit Note"><PlusCircle className="w-3.5 h-3.5" /></button>
                               </>)}
                               <button onClick={() => onDuplicate(inv.id)} className="p-1.5 text-slate-500 hover:text-purple-600 hover:bg-purple-50 rounded" title="Duplicate"><Copy className="w-3.5 h-3.5" /></button>
-                              <button onClick={() => onDelete(inv.id)} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                              <LifecycleAction invoice={inv} className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded" iconClass="w-3.5 h-3.5" />
                             </div>
                           </td>
                         </tr>
@@ -439,14 +455,15 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
 
           {/* Kanban View */}
           {prefs.viewMode === 'kanban' && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {(['Draft', 'Unpaid', 'Partial Payment', 'Paid'] as InvoiceStatus[]).map(status => {
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {(['Draft', 'Unpaid', 'Partial Payment', 'Paid', 'Cancelled'] as InvoiceStatus[]).map(status => {
                 const cols = sorted.filter(i => i.status === status);
                 const colTotal = cols.reduce((s, i) => s + i.grandTotal, 0);
                 const style = {
                   Draft: { hdr: 'bg-slate-100 border-slate-200', badge: 'bg-slate-200 text-slate-700' },
                   Unpaid: { hdr: 'bg-red-50 border-red-200', badge: 'bg-red-100 text-red-700' },
                   'Partial Payment': { hdr: 'bg-amber-50 border-amber-200', badge: 'bg-amber-100 text-amber-700' },
+                  Cancelled: { hdr: 'bg-slate-100 border-slate-300', badge: 'bg-slate-200 text-slate-600' },
                   Paid: { hdr: 'bg-emerald-50 border-emerald-200', badge: 'bg-emerald-100 text-emerald-700' },
                 }[status];
                 return (
@@ -468,7 +485,7 @@ export function InvoiceList({ invoices, onEdit, onDelete, onDuplicate, onRecordP
                             <span className="text-xs font-bold text-slate-800">₹{fmtShort(inv.grandTotal)}</span>
                           </div>
                           <div className="flex gap-1 mt-2" onClick={e => e.stopPropagation()}>
-                            <button onClick={() => onEdit(inv)} className="flex-1 text-xs py-1 bg-slate-50 hover:bg-blue-50 hover:text-blue-600 rounded transition-colors text-slate-600">Edit</button>
+                            <button onClick={() => onEdit(inv)} className="flex-1 text-xs py-1 bg-slate-50 hover:bg-blue-50 hover:text-blue-600 rounded transition-colors text-slate-600">{inv.status === 'Cancelled' ? 'View' : 'Edit'}</button>
                             {(inv.status === 'Unpaid' || inv.status === 'Partial Payment') && (
                               <button onClick={() => onRecordPayment(inv)} className="flex-1 text-xs py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded transition-colors">Pay</button>
                             )}
@@ -575,6 +592,8 @@ function InvoicePreview({ invoice, onClose }: { invoice: Invoice; onClose: () =>
                 <div className="flex justify-between py-2 border-t font-bold"><span>Grand Total:</span><span>₹{invoice.grandTotal.toLocaleString('en-IN')}</span></div>
               </div>
             </div>
+            {invoice.cancellation && <div className="text-sm bg-slate-100 border rounded p-3"><strong>Cancelled:</strong> {invoice.cancellation.reason}<br />{new Date(invoice.cancellation.cancelledAt).toLocaleString()} · Stock {invoice.cancellation.restoreStock ? 'restored' : 'not restored'}<br />Received: ₹{fmt(invoice.cancellation.receivedAmount)} · {invoice.cancellation.paymentResolution.replaceAll('_', ' ')}<br />{invoice.cancellation.paymentNote}</div>}
+            {invoice.status === 'Draft' && <p className="font-semibold text-amber-700">{invoiceDocumentLabel('invoice', invoice)}</p>}
             {invoice.notes && <div className="text-sm text-slate-600 border-t pt-3"><strong>Notes:</strong> {invoice.notes}</div>}
           </div>
         </div>

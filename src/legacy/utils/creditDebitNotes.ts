@@ -1,6 +1,7 @@
 // @ts-nocheck -- loosely typed like the rest of src/legacy
 // Credit / Debit Notes (Sec 34 CGST Act, Rule 53). Browser-local only.
 // Invoices are only ever read here — adjustments live exclusively inside notes.
+import { isActiveInvoice } from './invoiceLifecycle';
 import { useEffect, useState } from 'react';
 import { calculateProductGst, isInterState } from './gstReports';
 import { roundTo2, generateId } from './storage';
@@ -136,7 +137,7 @@ export function validateNote(note, invoice, companyGstin, notes = loadNotes()) {
   if (!note.reason || !NOTE_REASONS.includes(note.reason)) errors.push('Select the GST reason for issuing this note.');
   if (!note.date) errors.push('Note date is required.');
   if (!invoice) { errors.push('Select the original invoice.'); return { errors, itemErrors }; }
-  if (invoice.status === 'Draft') errors.push('Notes can only be issued against a finalized invoice.');
+  if (!isActiveInvoice(invoice)) errors.push('Notes can only be issued against a finalized invoice.');
   if (note.date && invoice.date && note.date < String(invoice.date).slice(0, 10)) errors.push('Note date cannot be before the original invoice date.');
   const invGstin = String(invoice.customer?.gstNumber || '').trim().toUpperCase();
   const noteGstin = String(note.customerGstin || '').trim().toUpperCase();
@@ -219,7 +220,7 @@ export function outwardNet(invoices, notes, companyGstin, ym) {
   const z = () => ({ taxable: 0, igst: 0, cgst: 0, sgst: 0 });
   const gross = z(), cn = z(), dn = z();
   for (const inv of invoices) {
-    if (inv.status === 'Draft' || String(inv.date).slice(0, 7) !== ym) continue;
+    if (!isActiveInvoice(inv) || String(inv.date).slice(0, 7) !== ym) continue;
     const inter = isInterState(companyGstin, inv.customer?.gstNumber || '');
     for (const p of inv.products || []) {
       if (!(Number(p.gstPercent) > 0)) continue;

@@ -26,6 +26,7 @@ import {
   calculateProductAmount, calculateTaxSummary,
   calculateRoundOff, numberToWords, roundTo2, calculateGrandTotalAmount,
 } from '../utils/storage';
+import { invoiceDocumentLabel } from '../utils/invoiceLifecycle';
 import { getComplianceItemsForDocument } from '../utils/complianceDisplay';
 
 export type DocType = 'quotation' | 'invoice';
@@ -131,6 +132,7 @@ export function DocumentRenderer({
   selectedTypographyElementId,
   schema,
 }: Props) {
+  if (invoice?.status === 'Cancelled') settings = { ...settings, showPaymentQr: false };
   // LEVEL 1 — structure (paper size + layout) comes from the template's themeId.
   const theme: InvoiceTheme = INVOICE_THEMES[themeId] ?? INVOICE_THEMES['professional_corporate'];
   // LEVEL 2 — style (colors/typography/borders) comes from the style theme.
@@ -304,7 +306,7 @@ export function DocumentRenderer({
   const grandTotalRaw = calculateGrandTotalAmount(products, gstMode);
   const { roundOff, roundedGrandTotal } = calculateRoundOff(grandTotalRaw);
 
-  const docLabel = docType === 'invoice' ? 'TAX INVOICE' : 'QUOTATION';
+  const docLabel = invoiceDocumentLabel(docType, invoice, company.gstNumber || '');
   const docNumber =
     docType === 'invoice' ? invoice?.invoiceNumber ?? '' : quotation.quotationNumber;
   const docDate =
@@ -671,7 +673,7 @@ export function DocumentRenderer({
           display: 'inline-block',
         }}
       >
-        ORIGINAL FOR RECIPIENT
+        {invoice?.status === 'Draft' ? 'DRAFT - NOT VALID FOR PAYMENT' : invoice?.status === 'Cancelled' ? 'CANCELLED - NOT VALID FOR PAYMENT' : 'ORIGINAL FOR RECIPIENT'}
       </T>
     </div>
   );
@@ -712,7 +714,7 @@ export function DocumentRenderer({
                 display: 'inline-block',
               }}
             >
-              ORIGINAL FOR RECIPIENT
+              {invoice?.status === 'Draft' ? 'DRAFT - NOT VALID FOR PAYMENT' : invoice?.status === 'Cancelled' ? 'CANCELLED - NOT VALID FOR PAYMENT' : 'ORIGINAL FOR RECIPIENT'}
             </T>
           </div>
         </div>
@@ -1355,7 +1357,7 @@ export function DocumentRenderer({
   // ── Render ────────────────────────────────────────────────────────
   if (paperSize === 'pos' && styleThemeId === 'tech_pos') {
     return <TechPosReceipt company={company} customer={customer} quotation={quotation} products={products}
-      settings={settings} docType={docType} docNumber={docNumber} date={docDate}
+      settings={settings} invoice={invoice} docType={docType} docNumber={docNumber} date={docDate}
       totalTaxable={totalTaxable} totalCgst={totalCgst} totalSgst={totalSgst}
       roundOff={roundOff} grandTotal={roundedGrandTotal} showGst={showGstDetails} visible={isColumnVisible} />;
   }

@@ -89,3 +89,13 @@
 - [x] Verify email-draft submission, SEO, and desktop/mobile layouts; save the completed changes.
 - [ ] Link the full Privacy Policy — waiting for the owner's approved URL; the inline contact notice is available meanwhile.
 - [ ] Direct submission and confirmed receipt — requires an approved support workflow; frontend-only email drafts do not confirm delivery.
+
+# Invoice cancellation and draft safeguards
+- [ ] Protect issued GST invoices from single/bulk deletion and retain cancellation/payment history.
+- [ ] Add cancellation controls, stock handling and read-only cancelled invoice views.
+- [ ] Exclude cancelled records from financial/GST totals, retain document-series reporting, and label drafts safely in previews/PDFs.
+- [ ] Run lifecycle, stock, report and document checks; live external-account verification requires the owner's session.
+
+# Issued-invoice deletion fix
+- [ ] Allow deletion only for drafts and use in-app single/bulk confirmation.
+- [ ] Verify GST label fallback, storage guards, cancellation and draft deletion with automated and browser checks.

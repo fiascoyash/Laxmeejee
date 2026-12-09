@@ -11,6 +11,8 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
  * deletion logs 'return'. Drafts (and deleted invoices) should hold no stock.
  */
 function syncInvoiceStock(invoice: Invoice, deleted: boolean): ProductStockMovement[] {
+  if (invoice.status === 'Cancelled' && !invoice.cancellation?.restoreStock) return [];
+  deleted = deleted || invoice.status === 'Cancelled';
   const mine = storage.getProductStockMovements()
     .filter(m => m.referenceId === invoice.id && m.referenceType === 'invoice');
   const applied = new Map<string, number>();
@@ -38,7 +40,7 @@ function syncInvoiceStock(invoice: Invoice, deleted: boolean): ProductStockMovem
     const first = !applied.has(id);
     const type = deleted ? 'return' : first ? 'sale' : 'adjustment';
     const note = deleted
-      ? `Reversal: invoice ${invoice.invoiceNumber} deleted`
+      ? `Reversal: invoice ${invoice.invoiceNumber} ${invoice.status === 'Cancelled' ? 'cancelled' : 'deleted'}`
       : first
         ? `Invoice: ${invoice.invoiceNumber}, Customer: ${invoice.customer?.name ?? ''}`
         : `Invoice ${invoice.invoiceNumber} edited: ${delta < 0 ? 'more' : 'fewer'} sold (${delta > 0 ? '+' : ''}${delta})`;

@@ -13,6 +13,7 @@ import {
   calculateProductAmount, calculateTaxSummary,
   calculateRoundOff, numberToWords, roundTo2, calculateGrandTotalAmount,
 } from './storage';
+import { invoiceDocumentLabel } from './invoiceLifecycle';
 import { getComplianceItemsForDocument } from './complianceDisplay';
 
 export type DocumentType = 'quotation' | 'invoice';
@@ -100,7 +101,7 @@ export const exportTemplatePDF = async (
   const copies: Rule48Copy[] = documentType === 'invoice' && opts?.copies?.length ? opts.copies : ['original'];
   try {
   const themeId = (template as any).themeId as ThemeId | undefined;
-  const settings = template.settings ?? DEFAULT_TEMPLATE_SETTINGS;
+  const settings = { ...(template.settings ?? DEFAULT_TEMPLATE_SETTINGS), ...(invoice?.status === 'Cancelled' ? { showPaymentQr: false } : {}) };
   const schema = template.schema;
 
   const resolvedThemeId: ThemeId = themeId ?? 'professional_corporate';
@@ -116,7 +117,7 @@ export const exportTemplatePDF = async (
   if (paperSize === 'pos') {
     const posMargin = pxToMm(16) * 0.5;
     for (let i = 0; i < copies.length; i++) {
-      COPY_LABEL = RULE48_COPIES[copies[i]];
+      COPY_LABEL = invoice?.status === 'Draft' ? 'DRAFT - NOT VALID FOR PAYMENT' : invoice?.status === 'Cancelled' ? 'CANCELLED - NOT VALID FOR PAYMENT' : RULE48_COPIES[copies[i]];
       const measureDoc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [POS_WIDTH, 297], compress: true });
       const finalY = await render(measureDoc);
       const h = Math.max(finalY + posMargin, posMargin * 2);
@@ -127,7 +128,7 @@ export const exportTemplatePDF = async (
   } else {
     const pdfFormat = paperSize === 'a5' ? 'a5' as const : 'a4' as const;
     for (let i = 0; i < copies.length; i++) {
-      COPY_LABEL = RULE48_COPIES[copies[i]];
+      COPY_LABEL = invoice?.status === 'Draft' ? 'DRAFT - NOT VALID FOR PAYMENT' : invoice?.status === 'Cancelled' ? 'CANCELLED - NOT VALID FOR PAYMENT' : RULE48_COPIES[copies[i]];
       if (!doc) doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: pdfFormat, compress: true });
       else doc.addPage(pdfFormat, 'portrait');
       await render(doc);
@@ -217,7 +218,7 @@ const generatePosReceipt = (
   doc.setTextColor(0, 0, 0);
 
   const resolvedGstMode: GstMode = gstMode || quotation.gstMode || 'inclusive';
-  const docLabel = documentType === 'invoice' ? 'TAX INVOICE' : 'QUOTATION';
+  const docLabel = invoiceDocumentLabel(documentType, invoice, company.gstNumber || '');
   const docNumber = documentType === 'invoice' ? invoice?.invoiceNumber ?? '' : quotation.quotationNumber;
   const docDate = documentType === 'invoice' ? invoice?.date ?? quotation.date : quotation.date;
   const dueDate = documentType === 'invoice' ? invoice?.dueDate : undefined;
@@ -732,7 +733,7 @@ const generateVectorPDF = async (
   const resolvedGstMode: GstMode = gstMode || quotation.gstMode || 'inclusive';
 
   // Document metadata
-  const docLabel = documentType === 'invoice' ? 'TAX INVOICE' : 'QUOTATION';
+  const docLabel = invoiceDocumentLabel(documentType, invoice, company.gstNumber || '');
   const docNumber = documentType === 'invoice' ? invoice?.invoiceNumber ?? '' : quotation.quotationNumber;
   const docDate = documentType === 'invoice' ? invoice?.date ?? quotation.date : quotation.date;
   const dueDate = documentType === 'invoice' ? invoice?.dueDate : undefined;

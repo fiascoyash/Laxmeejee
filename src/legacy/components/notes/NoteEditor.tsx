@@ -1,4 +1,5 @@
 // @ts-nocheck -- Hisaaboo legacy style
+import { isActiveInvoice } from '../../utils/invoiceLifecycle';
 import { useMemo, useState } from 'react';
 import { X, Plus, Trash2, Lock, Search, AlertTriangle } from 'lucide-react';
 import { NOTE_REASONS, buildNoteFromInvoice, computeNote, validateNote, saveNote, loadNotes, stateLabel, creditNoteDeadline } from '../../utils/creditDebitNotes';
@@ -13,7 +14,7 @@ const money = (n) => '₹' + (n || 0).toLocaleString('en-IN', { minimumFractionD
  */
 export function NoteEditor({ invoices, companyProfile, noteType: initialType = 'Credit Note', initialInvoice = null, existing = null, onClose, onSaved }) {
   const gstin = companyProfile?.gstNumber || '';
-  const finalized = useMemo(() => invoices.filter(i => i.status !== 'Draft'), [invoices]);
+  const finalized = useMemo(() => invoices.filter(isActiveInvoice), [invoices]);
   const [note, setNote] = useState(() => existing
     ? computeNote(existing)
     : initialInvoice ? buildNoteFromInvoice(initialInvoice, initialType, gstin, storage.getCustomers?.() || []) : null);
