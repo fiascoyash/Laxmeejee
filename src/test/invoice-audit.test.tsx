@@ -121,7 +121,7 @@ describe('Append-only invoice audit workflows', () => {
     render(<InvoiceList invoices={storage.getInvoices()} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} onRecordPayment={vi.fn()} onBulkDelete={vi.fn()} onBulkMarkPaid={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Audit log for INV-AUDIT-1' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText('Updated note')).toBeInTheDocument();
+    expect(dialog.getByText(/Changed Notes from Original note to Updated note/)).toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: /delete|restore|undo/i })).not.toBeInTheDocument();
   });
   it('shows retained draft logs when no invoices remain', () => {
