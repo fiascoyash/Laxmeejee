@@ -275,7 +275,10 @@ export const storage = {
       companyGstinAtIssue: existing?.companyGstinAtIssue ?? invoice.companyGstinAtIssue ?? storage.getCompanyProfile().gstNumber ?? '' };
     storage.recordInvoiceAudit(existing, invoice, existing ? 'edited' : 'created');
     if (existingIndex >= 0) {
-      invoices[existingIndex] = { ...invoice, updatedAt: new Date().toISOString() };
+      // Keep the stamp the caller wrote: App.tsx verifies the save by re-reading
+      // this invoice and comparing updatedAt, so regenerating it here makes every
+      // edit of an existing invoice report "Could not save changes".
+      invoices[existingIndex] = { ...invoice, updatedAt: invoice.updatedAt || new Date().toISOString() };
     } else {
       invoices.unshift(invoice);
     }

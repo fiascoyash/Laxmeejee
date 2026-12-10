@@ -91,16 +91,19 @@
 - [ ] Direct submission and confirmed receipt — requires an approved support workflow; frontend-only email drafts do not confirm delivery.
 
 # Invoice cancellation and draft safeguards
-- [ ] Protect issued GST invoices from single/bulk deletion and retain cancellation/payment history.
-- [ ] Add cancellation controls, stock handling and read-only cancelled invoice views.
-- [ ] Exclude cancelled records from financial/GST totals, retain document-series reporting, and label drafts safely in previews/PDFs.
-- [ ] Run lifecycle, stock, report and document checks; live external-account verification requires the owner's session.
+- [x] Protect issued GST invoices from single/bulk deletion and retain cancellation/payment history.
+- [x] Add cancellation controls, stock handling and read-only cancelled invoice views.
+- [x] Exclude cancelled records from financial/GST totals, retain document-series reporting, and label drafts safely in previews/PDFs.
+- [x] Run lifecycle, stock, report and document checks; live external-account verification requires the owner's session.
 
 # Issued-invoice deletion fix
-- [ ] Allow deletion only for drafts and use in-app single/bulk confirmation.
-- [ ] Verify GST label fallback, storage guards, cancellation and draft deletion with automated and browser checks.
+- [x] Allow deletion only for drafts and use in-app single/bulk confirmation.
+- [x] Verify GST label fallback, storage guards, cancellation and draft deletion with automated and browser checks.
 
 # Invoice edit audit history
-- [ ] Add detailed diffs and retained append-only audit records across invoice save, payment, cancellation and draft deletion paths.
-- [ ] Add read-only per-invoice and retained-history viewers across all invoice list views.
-- [ ] Run audit/lifecycle/sync tests and verify desktop/mobile rendering and a clean build.
+- [x] Add detailed diffs and retained append-only audit records across invoice save, payment, cancellation and draft deletion paths.
+- [x] Add read-only per-invoice and retained-history viewers across all invoice list views.
+- [x] Run audit/lifecycle/sync tests and verify desktop/mobile rendering and a clean build.
+
+# Invoice save confirmation
+- [x] Keep the caller's updatedAt in storage.saveInvoice so saving an edited bill confirms instead of showing a red error.
