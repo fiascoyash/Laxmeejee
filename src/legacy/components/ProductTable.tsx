@@ -19,7 +19,6 @@ interface Props {
   columns?: TableColumn[];
   onColumnsChange?: (columns: TableColumn[]) => void;
   gstMode?: GstMode;
-  onGstModeChange?: (mode: GstMode) => void;
   // Custom fields from template schema
   customFields?: TemplateField[];
   // Template settings - controls which columns are visible
@@ -64,7 +63,7 @@ const GST_SELECT_OPTIONS = (
   </>
 );
 
-export function ProductTable({ products, onChange, catalog, columns, onColumnsChange, gstMode = 'inclusive', onGstModeChange, customFields = [], templateSettings, schema, onSaveNewProduct }: Props) {
+export function ProductTable({ products, onChange, catalog, columns, onColumnsChange, gstMode = 'inclusive', customFields = [], templateSettings, schema, onSaveNewProduct }: Props) {
   const [showCatalog, setShowCatalog] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   useEscapeStack(showCatalog ? () => { setShowCatalog(false); setCatalogSearch(''); } : null, 1);
@@ -1202,34 +1201,6 @@ export function ProductTable({ products, onChange, catalog, columns, onColumnsCh
       {/* Totals */}
       {products.length > 0 && (
         <div className="mt-4 sm:mt-6 flex flex-col gap-4">
-          {/* GST Mode Toggle */}
-          {onGstModeChange && (
-            <div className="bg-slate-50 rounded-lg p-3 sm:p-4 border border-slate-200">
-              <label className="block text-sm font-semibold text-slate-700 mb-2">GST Mode</label>
-              <div className="flex flex-col gap-3">
-                <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                  <input
-                    type="radio"
-                    name="gstMode"
-                    checked={gstMode === 'inclusive'}
-                    onChange={() => { onChange(products.map(p => recalcLine(p, 'inclusive'))); onGstModeChange('inclusive'); }}
-                    className="w-5 h-5 text-blue-600"
-                  />
-                  <span className="text-sm text-slate-700">Inclusive GST (price includes GST)</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                  <input
-                    type="radio"
-                    name="gstMode"
-                    checked={gstMode === 'exclusive'}
-                    onChange={() => { onChange(products.map(p => recalcLine(p, 'exclusive'))); onGstModeChange('exclusive'); }}
-                    className="w-5 h-5 text-blue-600"
-                  />
-                  <span className="text-sm text-slate-700">Exclusive GST (add GST on top)</span>
-                </label>
-              </div>
-            </div>
-          )}
           <div className="w-full sm:w-80 bg-slate-50 rounded-lg p-3 sm:p-4 border border-slate-200">
             <div className="flex justify-between py-1.5 sm:py-1 text-sm sm:text-base">
               <span className="text-slate-600">Taxable Amount:</span>

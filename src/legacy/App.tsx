@@ -1960,7 +1960,6 @@ function App() {
                 columns={productColumns}
                 onColumnsChange={setProductColumns}
                 gstMode={gstMode}
-                onGstModeChange={setGstMode}
                 customFields={selectedTemplate?.schema?.productFields || []}
                 templateSettings={selectedTemplate?.settings}
                 schema={selectedTemplate?.schema}

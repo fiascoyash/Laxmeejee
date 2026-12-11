@@ -1,5 +1,5 @@
 // @ts-nocheck -- original Hisaaboo code, type-checked loosely
-import { Invoice, InvoiceStatus, Customer, Product, ProductCatalogItem, CompanyProfile, QuotationTemplate, TableColumn, GstMode, ShipTo, TemplateSchema } from '../types';
+import { Invoice, InvoiceStatus, Customer, Product, ProductCatalogItem, CompanyProfile, QuotationTemplate, TableColumn, ShipTo, TemplateSchema } from '../types';
 import { CustomerDetails } from './CustomerDetails';
 import { ProductTable } from './ProductTable';
 import { TermsEditor } from './TermsEditor';
@@ -58,7 +58,6 @@ export function InvoiceForm({
   const updateShipTo = (shipTo: ShipTo) => update({ shipTo });
   const updateProducts = (products: Product[]) => update({ products });
   const updateProductColumns = (productColumns: TableColumn[]) => update({ productColumns });
-  const updateGstMode = (gstMode: GstMode) => update({ gstMode });
 
   const isDuplicateInvoiceNumber = !!invoice.invoiceNumber &&
     allInvoices.some(i => i.id !== invoice.id && i.invoiceNumber === invoice.invoiceNumber);
@@ -201,7 +200,6 @@ export function InvoiceForm({
         columns={invoice.productColumns}
         onColumnsChange={updateProductColumns}
         gstMode={invoice.gstMode || 'inclusive'}
-        onGstModeChange={updateGstMode}
         templateSettings={selectedTemplate?.settings}
         schema={selectedTemplate?.schema}
         customFields={selectedTemplate?.schema?.productFields || []}

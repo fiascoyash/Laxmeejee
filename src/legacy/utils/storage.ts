@@ -1062,7 +1062,7 @@ export const SERVICES_SCHEMA: TemplateSchema = {
   productFields: [],
   customerFields: [],
   documentFields: [],
-  defaultGstMode: 'exclusive',
+  defaultGstMode: 'inclusive',
   features: {},
 };
 

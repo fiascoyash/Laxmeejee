@@ -4,6 +4,8 @@ import path from "node:path";
 
 export default defineConfig({
   plugins: [react()],
+  // node_modules may live outside the project root; let tests load ?url imports from it
+  server: { fs: { strict: false } },
   test: {
     environment: "jsdom",
     globals: true,
