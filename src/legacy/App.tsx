@@ -42,6 +42,8 @@ import { NotesRegister } from './components/notes/NotesRegister';
 import { NoteEditor } from './components/notes/NoteEditor';
 import { loadNotes, notesForCustomer } from './utils/creditDebitNotes';
 import { Dashboard } from './components/Dashboard';
+import { LiveSessions } from './components/club/LiveSessions';
+import { settleLines, playedMs, formatClock } from '@/lib/clubSessions';
 import { PaymentModal } from './components/PaymentModal';
 import { PaymentDecisionModal, PaymentDecision } from './components/PaymentDecisionModal';
 import { exportTemplatePDF } from './utils/templatePdfExport';
@@ -1250,6 +1252,36 @@ function App() {
     setView('editInvoice');
   };
 
+  // Reuse each ended session's stable invoice ID: reopening never creates a second bill.
+  const openSessionInvoice = (station, session) => {
+    const existing = storage.getInvoices().find(i => i.id === session.invoiceId);
+    if (existing) { setEditingInvoice(existing); setView('editInvoice'); return; }
+    const template = selectedTemplateId ? storage.getTemplateById(selectedTemplateId) : storage.getDefaultTemplate();
+    const now = new Date().toISOString();
+    const lines = settleLines(station, session, session.endedAt);
+    setEditingInvoice({
+      id: session.invoiceId, invoiceNumber: generateInvoiceNumber(),
+      date: now.split('T')[0], dueDate: now.split('T')[0],
+      customer: { name: session.customerName, mobile: session.phone.replace(/\D/g, '').slice(-10), billingAddress: '', district: '', village: '', gstNumber: '' },
+      shipTo: { name: '', address: '', mobile: '', gstNumber: '' },
+      products: lines.map(line => {
+        const c = catalog.find(p => p.id === line.product_id);
+        const amount = roundTo2(line.price * line.qty);
+        return { id: generateId(), name: line.name, quantity: line.qty, gstPercent: line.gstPercent,
+          unitPrice: roundTo2(line.price / (1 + line.gstPercent / 100)),
+          manualAmount: amount, isManualAmount: true, priceSource: 'amount',
+          hsnSacCode: c?.hsnSacCode || '', unit: c?.unit || 'Nos', description: c?.description || '' };
+      }),
+      totalAmount: 0, totalCgst: 0, totalSgst: 0, roundOff: 0, grandTotal: 0,
+      status: 'Draft', gstMode: 'inclusive',
+      notes: `Activity session: ${station.name} · Started ${new Date(session.startedAt).toLocaleString('en-IN')} · Ended ${new Date(session.endedAt).toLocaleString('en-IN')} · Played ${formatClock(playedMs(session, session.endedAt))}`,
+      selectedTemplateId: selectedTemplateId || template?.id,
+      productColumns: storage.getLastUsedInvoiceColumns() || template?.schema?.productColumns || getDefaultProductColumns(),
+      terms: getDefaultTerms(), createdAt: now, updatedAt: now,
+    });
+    setView('editInvoice');
+  };
+
   // Stage 5: build a pre-filled invoice from a pickup order (sent by the shop layer).
   useEffect(() => {
     const onBill = (e: Event) => {
@@ -1729,6 +1761,13 @@ function App() {
             </div>
           )}
           <div className="mt-4 px-3">
+            <p className={`px-4 pb-2 text-xs font-semibold text-slate-500 uppercase tracking-wide ${desktopSidebarCollapsed ? 'lg:hidden' : ''}`}>Activity & Sessions</p>
+            <ul className="space-y-1">
+              <li><NavItem icon={Layout} label="Live Sessions" currentView={view} targetView="liveSessions" /></li>
+              <li><NavItem icon={Settings} label="Stations & Rates" currentView={view} targetView="stationRates" /></li>
+            </ul>
+          </div>
+          <div className="mt-4 px-3">
             <p className={`px-4 pb-2 text-xs font-semibold text-slate-500 uppercase tracking-wide ${desktopSidebarCollapsed ? 'lg:hidden' : ''}`}>Invoices</p>
             <ul className="space-y-1">
               <li><NavItem icon={Receipt} label="New Invoice" currentView={view} targetView="newInvoice" /></li>
@@ -1807,7 +1846,7 @@ function App() {
                 <>
                   <ChevronRight className="w-4 h-4" />
                   <span className="text-slate-800 font-medium capitalize">
-                    {view === 'selectTemplate' ? 'Select Template' : view === 'newInvoice' ? 'New Invoice' : view === 'invoiceList' ? 'Invoice History' : view === 'editInvoice' ? 'Edit Invoice' : view === 'smartImport' ? 'Smart Bill Import' : view === 'gstr1' ? 'GSTR-1 Returns' : view}
+                    {view === 'selectTemplate' ? 'Select Template' : view === 'newInvoice' ? 'New Invoice' : view === 'invoiceList' ? 'Invoice History' : view === 'editInvoice' ? 'Edit Invoice' : view === 'smartImport' ? 'Smart Bill Import' : view === 'gstr1' ? 'GSTR-1 Returns' : view === 'liveSessions' ? 'Live Sessions' : view === 'stationRates' ? 'Stations & Rates' : view}
                   </span>
                 </>
               )}
@@ -1879,6 +1918,10 @@ function App() {
               onNavigate={(v) => navigateTo(v)}
               onShowCompanyProfile={() => setShowCompanyProfile(true)}
             />
+          )}
+
+          {(view === 'liveSessions' || view === 'stationRates') && (
+            <LiveSessions businessId={merchantStore?.business.id} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} />
           )}
 
           {/* Template Selection */}

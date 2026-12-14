@@ -1,4 +1,4 @@
-export const BILLING_VIEWS = ['home', 'selectTemplate', 'new', 'list', 'catalog', 'settings', 'templates', 'newInvoice', 'invoiceList', 'editInvoice', 'customers', 'suppliers', 'smartImport', 'gstReports', 'gstr1', 'notes'] as const;
+export const BILLING_VIEWS = ['home', 'selectTemplate', 'new', 'list', 'catalog', 'settings', 'templates', 'newInvoice', 'invoiceList', 'editInvoice', 'customers', 'suppliers', 'smartImport', 'gstReports', 'gstr1', 'notes', 'liveSessions', 'stationRates'] as const;
 
 export type BillingView = (typeof BILLING_VIEWS)[number];
 

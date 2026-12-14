@@ -20,7 +20,7 @@ interface DashboardProps {
   companyProfile: CompanyProfile;
   onNewInvoice: () => void;
   onNewQuotation: () => void;
-  onNavigate: (view: 'invoiceList' | 'list' | 'customers' | 'suppliers' | 'catalog' | 'gstReports') => void;
+  onNavigate: (view: 'invoiceList' | 'list' | 'customers' | 'suppliers' | 'catalog' | 'gstReports' | 'liveSessions' | 'stationRates') => void;
   onShowCompanyProfile: () => void;
 }
 
@@ -292,6 +292,10 @@ export function Dashboard({
 
       {/* Online store: live catalogue, sharing and pickup fulfilment. */}
       <OnlineStoreHub />
+      <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3"><Activity className="mt-1 h-6 w-6 shrink-0 text-emerald-700" /><div><h2 className="font-bold text-slate-900">Activity & live sessions</h2><p className="mt-1 text-sm text-slate-600">Run your tables, consoles, courts or service stations. Track time and add items to one tab.</p></div></div>
+        <button onClick={() => onNavigate('liveSessions')} className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">Open Live Sessions →</button>
+      </section>
 
       {/* KPI Cards */}
       <section>

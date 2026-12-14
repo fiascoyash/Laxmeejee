@@ -38,3 +38,7 @@
 - Customer feedback uses code-and-phone-authorized RPCs with immutable per-order submissions, private member reads and public aggregates only; docs/customer-reviews-setup.sql is an owner-applied original-backend setup script, never apply it to the unrelated managed database.
 
 - Invoice audit diffs live in `src/legacy/utils/invoiceAudit.ts`; append independent `invoice_audit` entries through existing billing storage on save/payment/cancellation/deletion, never accept editable history or delete retained entries. Independent IDs preserve concurrent entries and deleted-draft history without schema changes.
+
+- Merchant activity sessions use the existing business_records collection activity_stations, scoped by business ID; compare updated_at before updating one station so concurrent counters cannot overwrite sessions. No public access to these private records.
+- LiveSessions keeps station/session writes server-confirmed, locks active rates and snapshots ended rates; stable per-session invoice IDs reopen the same bill and GST-inclusive tab amounts become manual invoice amounts to avoid adding tax twice.
+- Customer Live Sessions views (src/components/tenant/LiveClub.tsx, src/lib/club-public.ts) read only through owner-applied definer RPCs in docs/club-live-setup.sql: the public board exposes tariff and free/busy, and session details need the PIN or full mobile with limited tries; the section hides when the RPCs are missing.

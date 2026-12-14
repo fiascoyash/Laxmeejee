@@ -16,6 +16,10 @@ describe('Shared homepage and billing navigation', () => {
     expect(legacyBillingView('#catalog')).toBe('catalog');
     expect(getBillingView('#catalog')).toBe('catalog');
   });
+  it('recognizes the dedicated sessions and rates bookmarks', () => {
+    expect(getBillingView('#liveSessions')).toBe('liveSessions');
+    expect(legacyBillingView('#stationRates')).toBe('stationRates');
+  });
   it('keeps public homepage section bookmarks on the public homepage', () => {
     for (const hash of ['#shops', '#features', '#new', '#why', '#how', '#landing']) {
       // #new is an existing quotation bookmark and must retain that meaning.

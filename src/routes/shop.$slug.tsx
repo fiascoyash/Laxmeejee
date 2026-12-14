@@ -13,6 +13,7 @@ import type { ResponseStats } from "@/lib/discovery";
 import { SavedPickupOrders } from '@/components/tenant/SavedPickupOrders';
 import { CustomerRating } from '@/components/pickup/CustomerRating';
 import { HisaabooLogo, HisaabooOwl } from "@/components/brand/HisaabooLogo";
+import { LiveClub } from "@/components/tenant/LiveClub";
 
 type PublicShop = {
   slug: string; public_name: string; category: string | null; city: string | null;
@@ -193,6 +194,7 @@ function ShopPage() {
             <button type="button" onClick={leaveTable} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-background/20 px-3 py-1 text-xs font-semibold hover:bg-background/30"><X className="size-3" aria-hidden="true" />Clear</button>
           </div>
         )}
+        <LiveClub slug={shop.slug} table={table} />
         <SavedPickupOrders />
         {shop.products.length === 0 ? (
           <p className="mt-4 rounded-2xl bg-background p-6 text-center text-sm text-muted-foreground shadow-store-card">Products will appear here soon.</p>

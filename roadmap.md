@@ -107,3 +107,12 @@
 
 # Invoice save confirmation
 - [x] Keep the caller's updatedAt in storage.saveInvoice so saving an edited bill confirms instead of showing a red error.
+
+# Universal activity sessions
+- [x] Add merchant Live Sessions and Stations & Rates with shop-scoped, confirmed saves in existing records.
+- [x] Start, pause/resume, add catalogue/custom items, end and retain immutable-rate session summaries.
+- [x] Connect ended sessions to the existing draft-invoice form without claiming payment.
+- [x] Verify session lifecycle, concurrent-save failures, invoice totals and navigation (309 tests pass).
+- [x] Shop page: live availability gauge, rates & tariff, table QR privacy lock with PIN/mobile unlock, live clock/tab, ended-session summary and split bill.
+- [ ] Activate it — owner runs docs/club-live-setup.sql on the original backend; until then the section stays hidden.
+- [ ] Customer self-start on a vacant table — needs a counter-approval flow; not built yet.
