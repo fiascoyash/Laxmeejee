@@ -13,7 +13,8 @@ import type { ResponseStats } from "@/lib/discovery";
 import { SavedPickupOrders } from '@/components/tenant/SavedPickupOrders';
 import { CustomerRating } from '@/components/pickup/CustomerRating';
 import { HisaabooLogo, HisaabooOwl } from "@/components/brand/HisaabooLogo";
-import { LiveClub } from "@/components/tenant/LiveClub";
+import { LiveClub, type LiveTab } from "@/components/tenant/LiveClub";
+import { TabCheckout } from "@/components/tenant/TabCheckout";
 
 type PublicShop = {
   slug: string; public_name: string; category: string | null; city: string | null;
@@ -116,6 +117,8 @@ function ShopPage() {
   const leaveTable = () => void navigate({ search: {}, replace: true, resetScroll: false });
   const navigate = Route.useNavigate();
   const cart = useCart();
+  const [liveTab, setLiveTab] = useState<LiveTab | null>(null);
+  const [tabRefresh, setTabRefresh] = useState(0);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("All");
   const place = [shop.locality, shop.city].filter(Boolean).join(", ");
@@ -194,8 +197,8 @@ function ShopPage() {
             <button type="button" onClick={leaveTable} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-background/20 px-3 py-1 text-xs font-semibold hover:bg-background/30"><X className="size-3" aria-hidden="true" />Clear</button>
           </div>
         )}
-        <LiveClub slug={shop.slug} table={table} onPick={(name) => { void navigate({ search: { table: name }, replace: true, resetScroll: false }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-        <SavedPickupOrders />
+        <LiveClub slug={shop.slug} table={table} phone={shop.phone} shopName={shop.public_name} onLive={setLiveTab} refreshKey={tabRefresh} onPick={(name) => { void navigate({ search: { table: name }, replace: true, resetScroll: false }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+        {!liveTab && <SavedPickupOrders />}
         {shop.products.length === 0 ? (
           <p className="mt-4 rounded-2xl bg-background p-6 text-center text-sm text-muted-foreground shadow-store-card">Products will appear here soon.</p>
         ) : groups.length === 0 ? (
@@ -225,8 +228,10 @@ function ShopPage() {
           </section>
         ))}
         <div id="checkout" className="mt-8 scroll-mt-40 rounded-2xl bg-background p-4 shadow-store-card">
-          <PickupCheckout slug={shop.slug} products={shop.products} cart={cart} table={table} fence={fence} onLeaveTable={leaveTable} />
-          {count === 0 && <p className="text-sm text-muted-foreground">Tap Add on any item to order for pickup at the store.</p>}
+          {table && liveTab
+            ? <TabCheckout slug={shop.slug} tab={liveTab} products={shop.products} cart={cart} onSent={() => setTabRefresh((n) => n + 1)} />
+            : <PickupCheckout slug={shop.slug} products={shop.products} cart={cart} table={table} fence={fence} onLeaveTable={leaveTable} />}
+          {count === 0 && <p className="text-sm text-muted-foreground">{table && liveTab ? `Tap Add on any item to add it to your ${liveTab.stationName} bill.` : "Tap Add on any item to order for pickup at the store."}</p>}
         </div>
         <a href="/" className="mt-8 flex flex-col items-center gap-1 text-center text-xs text-muted-foreground hover:text-foreground">
           <span>Powered by</span>
@@ -241,7 +246,7 @@ function ShopPage() {
           <button type="button" onClick={() => document.getElementById("checkout")?.scrollIntoView({ behavior: "smooth" })}
             className="mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-store-deep px-5 py-3.5 text-store-deep-foreground shadow-store-lift transition-transform hover:-translate-y-0.5">
             <span className="flex items-center gap-2 text-sm font-bold"><ShoppingBag className="h-5 w-5" aria-hidden />{count} item{count > 1 ? "s" : ""} · ₹{total.toLocaleString("en-IN")}</span>
-            <span className="text-sm font-black">View pickup order →</span>
+            <span className="text-sm font-black">{table && liveTab ? `Add to ${liveTab.stationName} bill →` : "View pickup order →"}</span>
           </button>
         </div>
       )}

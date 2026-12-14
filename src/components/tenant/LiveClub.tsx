@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Lock, Timer, Users } from 'lucide-react';
-import { findStation, loadBoard, rememberedSecret, rememberSecret, rushLevel, tariffGroups, unlockSession, type BoardStation, type Unlocked } from '@/lib/club-public';
+import { Lock, MessageCircle, Phone, Timer, Users } from 'lucide-react';
+import { findStation, loadBoard, rememberedSecret, rememberSecret, rushLevel, tariffGroups, unlockSession, whatsappLink, type BoardStation, type Unlocked } from '@/lib/club-public';
 import { formatClock, formatDuration, billedMinutes, playedMs, sessionTotal } from '@/lib/clubSessions';
 
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -9,7 +9,10 @@ function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEf
 /** Rates brochure, live rush gauge and the table QR companion. Hidden until the owner applies docs/club-live-setup.sql and adds stations. */
 const KIND_ICON: Record<string, string> = { snooker: '🎱', pool: '🎱', console: '🎮', turf: '⚽', board: '🎲', salon: '💇', carcare: '🚗', workspace: '📚', wellness: '💆', other: '⭐' };
 
-export function LiveClub({ slug, table, onPick }: { slug: string; table: string; onPick?: (name: string) => void }) {
+/** The unlocked live session on this phone, so the cart can add to its tab instead of making a pickup order. */
+export type LiveTab = { stationId: string; stationName: string; secret: string; customerName: string };
+
+export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLive, refreshKey = 0 }: { slug: string; table: string; onPick?: (name: string) => void; phone?: string | null; shopName?: string; onLive?: (tab: LiveTab | null) => void; refreshKey?: number }) {
   const [board, setBoard] = useState<BoardStation[] | null>(null);
   const now = useNow();
   useEffect(() => {
@@ -19,13 +22,17 @@ export function LiveClub({ slug, table, onPick }: { slug: string; table: string;
     const t = setInterval(load, 30000);
     return () => { live = false; clearInterval(t); };
   }, [slug]);
+  const mineId = board && table ? findStation(board, table)?.station_id : undefined;
+  useEffect(() => { if (!mineId) onLive?.(null); }, [mineId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!board || board.length === 0) return null;
+  const wa = (text: string) => whatsappLink(phone, `Hi ${shopName}, ${text}`);
+  const tel = phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '';
   const rush = rushLevel(board);
   const mine = findStation(board, table);
   const tone = rush.label === 'Housefull' ? 'bg-red-500' : rush.label === 'Moderate' ? 'bg-amber-500' : 'bg-emerald-500';
   return (
     <section aria-label="Live availability and rates" className="mb-6 space-y-4">
-      {mine && <TableCompanion slug={slug} station={mine} now={now} />}
+      {mine && <TableCompanion slug={slug} station={mine} now={now} wa={wa} tel={tel} refreshKey={refreshKey} {...(onLive ? { onLive } : {})} />}
       <div className="rounded-2xl bg-background p-4 shadow-store-card">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
           <div className="min-w-0"><h2 className="text-lg font-black text-foreground">Live right now</h2><p className="text-sm text-muted-foreground">{rush.free} of {board.length} available · updates every 30 sec</p></div>
@@ -43,6 +50,7 @@ export function LiveClub({ slug, table, onPick }: { slug: string; table: string;
           ))}
         </ul>
       </div>
+      {(wa('') || tel) && <ContactBar wa={wa} tel={tel} free={rush.free} />}
       <div className="overflow-hidden rounded-2xl bg-background shadow-store-card">
         <div className="bg-store-deep px-4 py-4 text-store-deep-foreground">
           <p className="text-xs font-bold uppercase tracking-widest opacity-80">Rate card · दर सूची</p>
@@ -65,15 +73,24 @@ export function LiveClub({ slug, table, onPick }: { slug: string; table: string;
                   {first.min_minutes > 0 && <span className="rounded-full bg-background px-2 py-1">Minimum {formatDuration(first.min_minutes)}</span>}
                   <span className="rounded-full bg-background px-2 py-1">{first.block_minutes > 1 ? `Billed per ${first.block_minutes} min` : 'Billed per minute'}</span>
                 </div>}
-                <ul className="mt-3 divide-y divide-border text-sm">
-                  {g.stations.map(s => (
-                    <li key={s.station_id}>
-                      <button type="button" onClick={() => onPick?.(s.name)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 text-left">
-                        <span className="flex min-w-0 items-center gap-2">{s.image && <img src={s.image} alt="" className="size-12 shrink-0 rounded-lg object-cover" />}<span className="min-w-0"><span className="block truncate font-semibold text-foreground">{s.name}{s.title ? ` · ${s.title}` : ''}</span>{s.description && <span className="block text-xs text-muted-foreground line-clamp-2">{s.description}</span>}<span className={`text-xs ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available' : s.status === 'paused' ? '🟡 Paused' : '🔴 In use'}</span></span></span>
-                        <span className="shrink-0 font-black">{money(s.rate_per_hour)}/hr</span>
+                <ul className="mt-3 space-y-3 text-sm">
+                  {g.stations.map(s => {
+                    const ask = wa(`is ${s.name}${s.title ? ` (${s.title})` : ''} free? I'd like to book it.`);
+                    return (
+                    <li key={s.station_id} className="overflow-hidden rounded-xl border border-border bg-background">
+                      <button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 p-3 text-left">
+                        {s.image ? <img src={s.image} alt={s.title || s.name} className="size-20 shrink-0 rounded-lg object-cover" /> : <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-store-surface text-3xl" aria-hidden>{KIND_ICON[s.kind]}</span>}
+                        <span className="min-w-0">
+                          <span className="block truncate text-base font-black text-foreground">{s.title || s.name}</span>
+                          {s.title && <span className="block truncate text-xs font-semibold text-muted-foreground">{s.name}</span>}
+                          {s.description && <span className="mt-1 block text-xs text-muted-foreground line-clamp-3">{s.description}</span>}
+                          <span className={`mt-1 block text-xs font-semibold ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available now' : s.status === 'paused' ? '🟡 Paused' : `🔴 In use${s.started_at ? ` · ${formatDuration(Math.max(0, Math.floor((now - s.started_at) / 60000)))}` : ''}`}</span>
+                        </span>
+                        <span className="shrink-0 text-right"><span className="block text-lg font-black">{money(s.rate_per_hour)}</span><span className="text-xs text-muted-foreground">per hour</span></span>
                       </button>
+                      {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 border-t border-border py-2 text-xs font-bold text-emerald-700 hover:bg-muted"><MessageCircle className="size-4" aria-hidden />{s.status === 'available' ? 'Reserve on WhatsApp' : 'Ask when it’s free'}</a>}
                     </li>
-                  ))}
+                  ); })}
                 </ul>
               </article>
             );
@@ -84,7 +101,8 @@ export function LiveClub({ slug, table, onPick }: { slug: string; table: string;
   );
 }
 
-function TableCompanion({ slug, station, now }: { slug: string; station: BoardStation; now: number }) {
+function TableCompanion({ slug, station, now, wa, tel, refreshKey, onLive }: { slug: string; station: BoardStation; now: number; wa: (t: string) => string; tel: string; refreshKey: number; onLive?: (tab: LiveTab | null) => void }) {
+  const [secret, setSecret] = useState('');
   const [code, setCode] = useState('');
   const [data, setData] = useState<Unlocked | null>(null);
   const [msg, setMsg] = useState('');
@@ -94,7 +112,7 @@ function TableCompanion({ slug, station, now }: { slug: string; station: BoardSt
     setBusy(true);
     const r = await unlockSession(slug, station.station_id, secret);
     setBusy(false);
-    if (r.ok) { setData(r.value); setMsg(''); rememberSecret(slug, station.station_id, r.value.state === 'ended' ? null : secret); return; }
+    if (r.ok) { setData(r.value); setMsg(''); setSecret(secret); rememberSecret(slug, station.station_id, r.value.state === 'ended' ? null : secret); return; }
     setData(null);
     if (silent) { rememberSecret(slug, station.station_id, null); return; }
     setMsg(r.reason === 'locked' ? 'Too many wrong tries. Please wait 10 minutes or ask the counter.' : r.reason === 'unavailable' ? 'Could not check right now. Please try again.' : 'That PIN or mobile number does not match this session.');
@@ -104,7 +122,18 @@ function TableCompanion({ slug, station, now }: { slug: string; station: BoardSt
     const saved = rememberedSecret(slug, station.station_id);
     if (saved) void tryUnlock(saved, true); else setData(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug, station.station_id, station.status, station.started_at]);
+  }, [slug, station.station_id, station.status, station.started_at, refreshKey]);
+  // While live, re-check every 20 sec so accepted add-ons show up on the bill.
+  useEffect(() => {
+    if (data?.state !== 'live' || !secret) return;
+    const t = setInterval(() => void tryUnlock(secret, true), 20000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.state, secret]);
+  useEffect(() => {
+    onLive?.(data?.state === 'live' && secret ? { stationId: station.station_id, stationName: station.name, secret, customerName: data.session.customerName } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.state, secret, station.station_id]);
 
   if (data?.state === 'ended') {
     const s = data.session, end = s.endedAt ?? now, t = sessionTotal(data.station, s, end);
@@ -129,7 +158,8 @@ function TableCompanion({ slug, station, now }: { slug: string; station: BoardSt
         <p className="text-sm opacity-80">Billed {formatDuration(billedMinutes(data.station, ms))} @ {money(data.station.ratePerHour)}/hr</p>
         <div className="mt-3 rounded-xl bg-background p-3 text-foreground"><Lines station={data.station} s={s} at={now} />
           <p className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] font-black"><span>Running total</span><span>{money(t.total)}</span></p></div>
-        <p className="mt-3 text-xs opacity-80">Order snacks below — they’re sent to the counter for this table.</p>
+        {(s.requests?.length ?? 0) > 0 && <div className="mt-3 rounded-xl bg-background/15 p-3 text-sm"><p className="font-bold">⏳ Waiting for the counter</p>{s.requests!.flatMap(q => q.items).map((i, k) => <p key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 opacity-90"><span className="truncate">{i.qty} × {i.name}</span><span>{money(i.qty * i.price)}</span></p>)}<p className="mt-1 text-xs opacity-80">Added to your bill once the counter accepts.</p></div>}
+        <p className="mt-3 text-xs opacity-80">Want snacks or drinks? Tap Add on items below — they go to the counter and onto this bill. No pickup code needed.</p>
         {t.total > 0 && <SplitBill total={t.total} dark />}
       </div>
     );
@@ -138,6 +168,7 @@ function TableCompanion({ slug, station, now }: { slug: string; station: BoardSt
     <div className="rounded-2xl bg-background p-4 shadow-store-lift">
       <p className="text-sm font-bold text-emerald-600">🟢 {station.name} is available</p>
       <p className="mt-1 text-sm text-muted-foreground">{money(station.rate_per_hour)}/hr{station.min_minutes ? ` · minimum ${formatDuration(station.min_minutes)}` : ''}. Ask the counter to start your session — you’ll get a 4-digit PIN to follow your time and bill here.</p>
+      <ContactBar wa={wa} tel={tel} free={1} station={station.name} inline />
     </div>
   );
   return (
@@ -150,6 +181,7 @@ function TableCompanion({ slug, station, now }: { slug: string; station: BoardSt
         <button disabled={busy || (code.length !== 4 && code.length < 10)} className="shrink-0 rounded-xl bg-store-deep px-4 text-sm font-bold text-store-deep-foreground disabled:opacity-50">{busy ? 'Checking…' : 'Unlock'}</button>
       </div>
       {msg && <p role="alert" className="mt-2 text-sm text-destructive">{msg}</p>}
+      <ContactBar wa={wa} tel={tel} free={0} station={station.name} inline />
     </form>
   );
 }
@@ -171,6 +203,24 @@ function SplitBill({ total, dark }: { total: number; dark?: boolean }) {
       <span className="flex min-w-0 items-center gap-1"><Users className="size-4 shrink-0" aria-hidden />Split between
         <select aria-label="Number of players" value={n} onChange={e => setN(Number(e.target.value))} className="rounded-md bg-background px-1 text-foreground">{[2,3,4,5,6].map(v => <option key={v}>{v}</option>)}</select></span>
       <span className="shrink-0 font-black">{money(Math.ceil((total / n) * 100) / 100)} each</span>
+    </div>
+  );
+}
+
+/** WhatsApp and call shortcuts so visitors can reserve, say they're coming, or ask a question. */
+function ContactBar({ wa, tel, free, station, inline }: { wa: (t: string) => string; tel: string; free: number; station?: string; inline?: boolean }) {
+  const ask = wa(station ? `I have a question about ${station}.` : 'I have a question about your rates and timings.');
+  const coming = wa(station ? `is ${station} free? I'm on my way and will reach in about 15 minutes.` : "I saw a spot is free on your live page. I'm on my way and will reach in about 15 minutes — please hold one for me.");
+  const btn = 'inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold';
+  if (!ask && !tel) return null;
+  return (
+    <div className={inline ? 'mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3' : 'rounded-2xl bg-background p-4 shadow-store-card'}>
+      {!inline && <p className="mb-3 text-sm font-bold text-foreground">Reserve or ask the shop</p>}
+      <div className={inline ? 'contents' : 'grid grid-cols-2 gap-2 sm:grid-cols-3'}>
+        {coming && free > 0 && <a href={coming} target="_blank" rel="noopener noreferrer" className={`${btn} bg-store-deep text-store-deep-foreground`}>🚗 I'm on my way</a>}
+        {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className={`${btn} bg-emerald-600 text-white`}><MessageCircle className="size-4 shrink-0" aria-hidden /><span className="truncate">Ask on WhatsApp</span></a>}
+        {tel && <a href={tel} className={`${btn} border border-border bg-background text-foreground`}><Phone className="size-4 shrink-0" aria-hidden />Call shop</a>}
+      </div>
     </div>
   );
 }

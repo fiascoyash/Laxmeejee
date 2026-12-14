@@ -15,3 +15,12 @@ describe('club public board', () => {
     expect(tariffGroups([st('A','busy',250), st('B','busy',180), st('P','busy',120,'console')])[0]).toMatchObject({ from: 180 });
   });
 });
+
+import { whatsappNumber } from '@/lib/club-public';
+describe('whatsappNumber', () => {
+  it('adds India code to a 10-digit mobile and rejects junk', () => {
+    expect(whatsappNumber('98765 43210')).toBe('919876543210');
+    expect(whatsappNumber('+91-9876543210')).toBe('919876543210');
+    expect(whatsappNumber('123')).toBe('');
+  });
+});

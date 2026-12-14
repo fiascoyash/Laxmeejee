@@ -75,6 +75,32 @@ describe('merchant live sessions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open draft bill' }));
     expect(onInvoice.mock.calls[1]![1].invoiceId).toBe(id);
   });
+  it('accepting a table request moves it onto the bill; declining drops it unbilled', async () => {
+    const req = (id: string, name: string) => ({ id, at: Date.now(), items: [{ productId: 'p-' + id, name, qty: 2, price: 125 }] });
+    const repository = repo([{ ...occupied, data: { ...occupied.data, active: { ...occupied.data.active!, requests: [req('r1', 'Red Bull'), req('r2', 'Chips')] } } }]);
+    render(<LiveSessions businessId="shop-1" catalog={[]} repository={repository} onInvoice={vi.fn()} />);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Accept & add to bill' }))[0]!);
+    await waitFor(() => expect(repository.update).toHaveBeenCalledTimes(1));
+    const after = vi.mocked(repository.update).mock.calls[0]![2].active!;
+    expect(after.items.map(i => [i.name, i.qty, i.price])).toEqual([['Red Bull', 2, 125]]);
+    expect(after.requests!.map(q => q.id)).toEqual(['r2']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(repository.update).toHaveBeenCalledTimes(2));
+    const final = vi.mocked(repository.update).mock.calls[1]![2].active!;
+    expect(final.items).toHaveLength(1);
+    expect(final.requests).toEqual([]);
+  });
+  it('deletes a vacant spot only after confirming', async () => {
+    const repository = repo([{ ...occupied, data: { station, history: [] } }]);
+    repository.remove = vi.fn(async () => {});
+    render(<LiveSessions businessId="shop-1" catalog={[]} repository={repository} onInvoice={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit rates for Court 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete spot' }));
+    expect(repository.remove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await waitFor(() => expect(repository.remove).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit rates for Court 1' })).not.toBeInTheDocument());
+  });
   it('failed or stale saves never free the station or show a receipt', async () => {
     const repository = repo([occupied]);
     vi.mocked(repository.update).mockRejectedValue(new Error('This station changed at another counter.'));

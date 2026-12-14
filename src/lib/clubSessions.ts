@@ -13,9 +13,12 @@ export type Station = {
   addonIds?: string[];      // catalogue products offered as add-ons for this spot
 };
 export type TabItem = { id: string; name: string; qty: number; price: number; gstPercent: number; productId?: string };
+/** A customer's add-on request from the table QR, priced by the shop; waits for the counter to accept. */
+export type TabRequest = { id: string; at: number; items: { productId: string; name: string; qty: number; price: number }[] };
 export type Session = {
   id: string; stationId: string; customerName: string; phone: string; pin: string;
   startedAt: number; pausedAt?: number; pausedMs: number; items: TabItem[];
+  requests?: TabRequest[];  // pending customer add-on requests (not billed until accepted)
 };
 export type ClubState = { stations: Station[]; sessions: Session[] };
 

@@ -16,12 +16,33 @@ export async function loadBoard(slug: string): Promise<BoardStation[] | null> {
   return (data as BoardStation[]).map(s => ({ ...s, kind: (s.kind in KIND_LABEL ? s.kind : 'other') as StationKind, rate_per_hour: Number(s.rate_per_hour) || 0, started_at: s.started_at == null ? null : Number(s.started_at) }));
 }
 
+export type RequestResult = { ok: true } | { ok: false; reason: 'wrong' | 'locked' | 'invalid' | 'ended' | 'busy' | 'unavailable' };
+/** Sends cart items to the counter as a pending add-on for the unlocked live session. Prices are set by the shop, not the phone. */
+export async function requestTabItems(slug: string, stationId: string, secret: string, items: { product_id: string; qty: number }[]): Promise<RequestResult> {
+  const { data, error } = await rpc('request_station_items', { _slug: slug, _station_id: stationId, _secret: secret, _items: items });
+  if (error) return { ok: false, reason: 'unavailable' };
+  const d = data as { ok?: boolean; reason?: string } | null;
+  if (d?.ok) return { ok: true };
+  const r = d?.reason;
+  return { ok: false, reason: r === 'wrong' || r === 'locked' || r === 'ended' || r === 'busy' ? r : 'invalid' };
+}
+
+/** Indian mobile → wa.me number (adds 91 to a 10-digit number); empty when unusable. */
+export function whatsappNumber(phone: string | null | undefined): string {
+  const d = (phone ?? '').replace(/\D/g, '');
+  if (d.length === 10) return `91${d}`;
+  if (d.length === 12 && d.startsWith('91')) return d;
+  if (d.length === 11 && d.startsWith('0')) return `91${d.slice(1)}`;
+  return '';
+}
+export const whatsappLink = (phone: string | null | undefined, text: string) => { const n = whatsappNumber(phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : ''; };
+
 export async function unlockSession(slug: string, stationId: string, secret: string): Promise<UnlockResult> {
   const { data, error } = await rpc('unlock_station_session', { _slug: slug, _station_id: stationId, _secret: secret });
   if (error) return { ok: false, reason: 'unavailable' };
   const d = data as { ok: boolean; reason?: 'wrong' | 'locked' | 'invalid'; state?: 'live' | 'ended'; station?: Station; session?: Unlocked['session'] };
   if (!d?.ok || !d.station || !d.session || !d.state) return { ok: false, reason: (d?.reason as 'wrong' | 'locked' | 'invalid') ?? 'invalid' };
-  return { ok: true, value: { state: d.state, station: d.station, session: { ...d.session, items: d.session.items ?? [], pausedMs: d.session.pausedMs ?? 0 } } };
+  return { ok: true, value: { state: d.state, station: d.station, session: { ...d.session, items: d.session.items ?? [], requests: d.session.requests ?? [], pausedMs: d.session.pausedMs ?? 0 } } };
 }
 
 /** Rush level from how many stations are in use. */

@@ -20,8 +20,8 @@ async function thumbnail(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function SpotForm({ initial, catalog, busy, error, onSubmit }: {
-  initial: Station; catalog: ProductCatalogItem[]; busy: boolean; error: string;
+export function SpotForm({ initial, catalog, busy, error, onSubmit, onDelete }: {
+  initial: Station; catalog: ProductCatalogItem[]; busy: boolean; error: string; onDelete?: () => void;
   onSubmit: (station: Station, newProducts: ProductCatalogItem[]) => void;
 }) {
   const [spot, setSpot] = useState<Station>(initial);
@@ -34,6 +34,7 @@ export function SpotForm({ initial, catalog, busy, error, onSubmit }: {
   const [fresh, setFresh] = useState<ProductCatalogItem[]>([]);
   const [newName, setNewName] = useState(''); const [newPrice, setNewPrice] = useState('');
   const [localError, setLocalError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function addNew() {
     const price = Number(newPrice);
@@ -65,6 +66,14 @@ export function SpotForm({ initial, catalog, busy, error, onSubmit }: {
       <div className="grid grid-cols-[minmax(0,1fr)_6rem_auto] gap-2"><input className={field} aria-label="New add-on name" placeholder="New add-on, e.g. Red Bull" value={newName} onChange={e => setNewName(e.target.value)} /><input className={field} aria-label="New add-on price" type="number" min="0" step="0.01" placeholder="₹" value={newPrice} onChange={e => setNewPrice(e.target.value)} /><Button type="button" variant="outline" size="icon" aria-label="Add new add-on" onClick={addNew}><Plus className="h-4 w-4" /></Button></div>
     </fieldset>
     {(localError || error) && <p role="alert" className="text-sm text-red-700">{localError || error}</p>}
-    <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save spot'}</Button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save spot'}</Button>
+      {onDelete && !confirmDelete && <Button type="button" variant="outline" className="border-red-300 text-red-700 hover:bg-red-50" disabled={busy} onClick={() => setConfirmDelete(true)}>Delete spot</Button>}
+    </div>
+    {onDelete && confirmDelete && <div role="alertdialog" aria-label="Confirm delete spot" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+      <p className="font-semibold">Delete {initial.name}?</p>
+      <p className="mt-1 text-xs">It disappears from Live Sessions and your shop page. Past session history for this spot is removed from the list too, and its printed QR stops working.</p>
+      <div className="mt-2 flex gap-2"><Button type="button" size="sm" className="bg-red-600 text-white hover:bg-red-700" disabled={busy} onClick={onDelete}>{busy ? 'Deleting…' : 'Yes, delete'}</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setConfirmDelete(false)}>Keep it</Button></div>
+    </div>}
   </form>;
 }

@@ -9,6 +9,7 @@ export interface ClubRepository {
   read(businessId: string): Promise<ClubRecord[]>;
   create(businessId: string, data: StationRecord): Promise<ClubRecord>;
   update(businessId: string, previous: ClubRecord, data: StationRecord): Promise<ClubRecord>;
+  remove?(businessId: string, previous: ClubRecord): Promise<void>;
 }
 const client: SupabaseClient = supabase;
 const collection = 'activity_stations';
@@ -42,5 +43,14 @@ export const clubRepository: ClubRepository = {
     if (error) throw new Error(failed);
     if (!row) throw new Error('This station changed at another counter. Refresh and review it before trying again.');
     return row as ClubRecord;
+  },
+  async remove(businessId, previous) {
+    // Soft delete with the same version check, so a spot that changed at another counter is never removed blindly.
+    const { data: row, error } = await client.from('business_records').update({ deleted: true })
+      .eq('business_id', businessId).eq('collection', collection).eq('record_id', previous.record_id)
+      .eq('updated_at', previous.updated_at).eq('deleted', false)
+      .select('record_id').abortSignal(AbortSignal.timeout(20000)).maybeSingle();
+    if (error) throw new Error(failed);
+    if (!row) throw new Error('This spot changed at another counter. Refresh and try again.');
   },
 };
