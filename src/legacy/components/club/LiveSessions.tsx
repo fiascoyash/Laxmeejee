@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Activity, Clock, Plus, Pause, Play, ShoppingBag, Square, RefreshCw, Settings2, Receipt, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { playChime } from '@/components/tenant/orderAlerts';
+import { readBrochure, saveBrochure } from '@/lib/club-records';
 import { clubRepository, type ClubRecord, type ClubRepository, type StationRecord, type FinishedSession } from '@/lib/club-records';
 import { KIND_LABEL, formatClock, formatDuration, playedMs, pause, resume, sessionTotal, billedMinutes, newPin, type Station, type StationKind, type TabItem, type TabRequest } from '@/lib/clubSessions';
 import type { ProductCatalogItem } from '../../types';
@@ -37,6 +39,23 @@ export function LiveSessions({ businessId, shopSlug, shopName, catalog, setup = 
   const [review, setReview] = useState<{ station: Station; session: FinishedSession } | null>(null);
   const [qrFor, setQrFor] = useState<Station | null>(null);
   const [filter, setFilter] = useState<'all' | 'available' | 'active' | 'paused'>('all');
+  const [brochure, setBrochure] = useState({ title: '', subtitle: '' });
+  const [brochureMsg, setBrochureMsg] = useState('');
+  useEffect(() => { if (setup && businessId) void readBrochure(businessId).then(b => { if (b) setBrochure({ title: b.title ?? '', subtitle: b.subtitle ?? '' }); }); }, [setup, businessId]);
+  async function submitBrochure(e: React.FormEvent) {
+    e.preventDefault(); if (!businessId) return;
+    setBrochureMsg('Saving…');
+    try { await saveBrochure(businessId, { title: brochure.title.trim(), subtitle: brochure.subtitle.trim() }); setBrochureMsg('Saved. Your shop page shows it within a minute.'); }
+    catch (err) { setBrochureMsg(err instanceof Error ? err.message : 'Could not save.'); }
+  }
+  // Ring the counter when a customer sends a new add-on request from their spot.
+  const seenRequests = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const ids = new Set(records.flatMap(r => (r.data.active?.requests ?? []).map(q => q.id)));
+    const prev = seenRequests.current;
+    if (prev && !setup && [...ids].some(id => !prev.has(id))) playChime();
+    if (!loading) seenRequests.current = ids;
+  }, [records, loading, setup]);
   async function reload() {
     if (!businessId || writing.current) return;
     const version = revision.current;
@@ -123,6 +142,7 @@ export function LiveSessions({ businessId, shopSlug, shopName, catalog, setup = 
       <div className="flex gap-2"><Button variant="outline" onClick={() => void reload()} disabled={busy || !businessId}><RefreshCw className="h-4 w-4" />Refresh</Button><Button onClick={() => { setAction(null); setStation(initialStation()); setError(''); }} disabled={busy || !businessId || loading}><Plus className="h-4 w-4" />Add spot</Button></div>
     </div>
     <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Tap the QR icon on any spot to print its standee. Customers scan it to see their live time and bill; your shop page shows rates and live availability. Rates and add-on prices include GST where applicable.</div>
+    {setup && businessId && <form onSubmit={submitBrochure} className="space-y-3 rounded-2xl border bg-white p-4"><div><h3 className="font-semibold text-slate-900">Shop page rate card heading</h3><p className="text-xs text-slate-500">Name this section your way, e.g. "Game Rates", "Service Menu", "Wash Packages".</p></div><div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm">Heading<input className={field} maxLength={60} value={brochure.title} onChange={e => setBrochure({ ...brochure, title: e.target.value })} placeholder="Services & rates" /></label><label className="block text-sm">Line below heading<input className={field} maxLength={140} value={brochure.subtitle} onChange={e => setBrochure({ ...brochure, subtitle: e.target.value })} placeholder="Transparent pricing with no hidden charges. All rates include GST." /></label></div><div className="flex items-center gap-3"><Button type="submit" size="sm">Save heading</Button>{brochureMsg && <p role="status" className="text-xs text-slate-600">{brochureMsg}</p>}</div></form>}
     {!businessId && <p role="alert" className="rounded-xl border p-4">Open this page inside your signed-in shop to manage sessions.</p>}
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[['Available', available], ['In session', active.length], ['Paused', paused.length], ['Running tabs', money(total)]].map(([label,value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{value}</p></div>)}</div>
@@ -132,7 +152,7 @@ export function LiveSessions({ businessId, shopSlug, shopName, catalog, setup = 
       const isPaused = s?.pausedAt !== undefined;
       const cost = s ? sessionTotal(st, s, now) : null;
       return <article key={record.record_id} className={`overflow-hidden rounded-2xl border bg-white shadow-sm ${!s ? 'border-emerald-200' : isPaused ? 'border-amber-300' : 'border-rose-200'}`}>
-        <div className={`flex items-center justify-between gap-2 px-4 py-2 text-xs font-semibold ${!s ? 'bg-emerald-50 text-emerald-700' : isPaused ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`}><span>{!s ? '● Available' : isPaused ? '● Paused' : '● In session'}</span><span>{KIND_LABEL[st.kind]}</span></div>
+        <div className={`flex items-center justify-between gap-2 px-4 py-2 text-xs font-semibold ${!s ? 'bg-emerald-50 text-emerald-700' : isPaused ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`}><span>{!s ? '● Available' : isPaused ? '● Paused' : '● In session'}</span><span>{st.category || KIND_LABEL[st.kind]}</span></div>
         <div className="space-y-4 p-4"><div className="flex items-start justify-between gap-2"><div className="flex min-w-0 gap-3">{st.image && <img src={st.image} alt="" className="size-12 shrink-0 rounded-lg object-cover" />}<div className="min-w-0"><h3 className="truncate text-lg font-bold text-slate-900">{st.name}</h3>{st.title && <p className="truncate text-sm font-medium text-slate-700">{st.title}</p>}<p className="text-sm text-slate-500">{money(st.ratePerHour)}/hour</p></div></div><div className="flex shrink-0"><Button size="icon" variant="ghost" aria-label={`QR standee for ${st.name}`} onClick={() => setQrFor(st)}><QrCode className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Edit rates for ${st.name}`} disabled={busy || !!s} onClick={() => open('rates', record)}><Settings2 className="h-4 w-4" /></Button></div></div>
         <p className="text-xs text-slate-500">{st.minMinutes ? `${st.minMinutes} min minimum · ` : ''}{st.blockMinutes === 1 ? 'Per-minute billing' : `${st.blockMinutes} min billing blocks`} · GST {st.gstPercent}% included</p>
         {s && !setup && (s.requests?.length ?? 0) > 0 && <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm" role="status">{s.requests!.map(q => <div key={q.id}><p className="font-semibold text-amber-900">🔔 Table request · {new Date(q.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>{q.items.map((i, k) => <p key={k} className="flex justify-between gap-2"><span>{i.qty} × {i.name}</span><span>{money(i.qty * i.price)}</span></p>)}<div className="mt-2 flex gap-2"><Button size="sm" disabled={busy} onClick={() => void answerRequest(record, q, true)}>Accept & add to bill</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => void answerRequest(record, q, false)}>Decline</Button></div></div>)}</div>}

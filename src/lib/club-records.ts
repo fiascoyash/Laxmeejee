@@ -54,3 +54,22 @@ export const clubRepository: ClubRepository = {
     if (!row) throw new Error('This spot changed at another counter. Refresh and try again.');
   },
 };
+
+/** Rate-card heading on the shop page, kept as one private record (collection club_settings, id brochure). */
+export type BrochureSettings = { title: string; subtitle: string };
+export async function readBrochure(businessId: string): Promise<BrochureSettings | null> {
+  const { data, error } = await client.from('business_records').select('data')
+    .eq('business_id', businessId).eq('collection', 'club_settings').eq('record_id', 'brochure').eq('deleted', false).maybeSingle();
+  if (error || !data) return null;
+  return (data as { data: BrochureSettings }).data;
+}
+export async function saveBrochure(businessId: string, value: BrochureSettings): Promise<void> {
+  const q = () => client.from('business_records');
+  const { data: found, error: readError } = await q().select('record_id')
+    .eq('business_id', businessId).eq('collection', 'club_settings').eq('record_id', 'brochure').maybeSingle();
+  if (readError) throw new Error(failed);
+  const { error } = found
+    ? await q().update({ data: value, deleted: false }).eq('business_id', businessId).eq('collection', 'club_settings').eq('record_id', 'brochure')
+    : await q().insert({ business_id: businessId, collection: 'club_settings', record_id: 'brochure', data: value, deleted: false });
+  if (error) throw new Error('Could not save the heading. Check your connection and retry.');
+}

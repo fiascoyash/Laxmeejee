@@ -7,9 +7,12 @@ export type Station = {
   minMinutes: number;       // minimum billed time
   blockMinutes: number;     // bill in blocks of N minutes (1 = per minute)
   gstPercent: number;
+  category?: string | undefined;        // merchant's own category label, e.g. "VR Lounge"
   title?: string | undefined;           // merchant's own activity/service name, e.g. "GTA VI on PS5"
   description?: string | undefined;     // short highlights shown on the shop brochure
-  image?: string | undefined;           // small JPEG data URL thumbnail
+  image?: string | undefined;           // small JPEG data URL thumbnail (first of images)
+  activities?: string[] | undefined;    // games/services offered at this spot, shown as badges
+  images?: string[] | undefined;        // up to 5 JPEG data URL photos, shown as a slideshow
   addonIds?: string[];      // catalogue products offered as add-ons for this spot
 };
 export type TabItem = { id: string; name: string; qty: number; price: number; gstPercent: number; productId?: string };
@@ -97,4 +100,14 @@ export function loadClub(): ClubState {
 }
 export function saveClub(s: ClubState) {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
+}
+
+export const MAX_SPOT_PHOTOS = 5;
+/** Photos for a spot, falling back to the single legacy photo. */
+export function spotImages(s: { images?: string[] | null | undefined; image?: string | null | undefined }): string[] {
+  return s.images?.length ? s.images : s.image ? [s.image] : [];
+}
+/** Activities for a spot, falling back to the single legacy title. */
+export function spotActivities(s: { activities?: string[] | null | undefined; title?: string | null | undefined }): string[] {
+  return s.activities?.length ? s.activities : s.title ? [s.title] : [];
 }

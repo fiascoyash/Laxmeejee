@@ -1,3 +1,4 @@
 - Catalog bulk actions/sort/CSV (utils/catalogBulk.ts, components/CatalogBulkBar.tsx) save via the existing catalog onSave so sync stays unchanged.
 - Live-session table add-ons arrive via owner-applied `request_station_items` (docs/club-tab-requests-setup.sql) as `active.requests`, priced from shop_products; merchant Accept moves them into `items` — never the pickup queue, nothing billed before acceptance.
 - Spot deletion is a version-checked soft delete via ClubRepository.remove, vacant spots only.
+- Rate-card heading: business_records `club_settings`/`brochure`, public via owner-applied `public_club_brochure` (docs/club-brochure-setup.sql); spot `category` overrides the preset label in the brochure.

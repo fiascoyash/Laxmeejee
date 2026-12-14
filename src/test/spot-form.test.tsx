@@ -12,9 +12,11 @@ describe('SpotForm', () => {
     expect(price.value).toBe('');
     fireEvent.change(price, { target: { value: '15' } });
     fireEvent.change(screen.getByLabelText('Spot name'), { target: { value: 'PC 1' } });
-    fireEvent.change(screen.getByLabelText('Activity or service'), { target: { value: 'GTA VI' } });
+    fireEvent.change(screen.getByLabelText('Activities or services'), { target: { value: 'GTA VI' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.change(screen.getByLabelText('Activities or services'), { target: { value: 'FIFA 24' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save spot' }));
-    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ name: 'PC 1', title: 'GTA VI', ratePerHour: 15, minMinutes: 0 });
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ name: 'PC 1', activities: ['GTA VI', 'FIFA 24'], title: 'GTA VI · FIFA 24', ratePerHour: 15, minMinutes: 0 });
   });
   it('a new add-on is linked to the spot and handed over for the product catalogue', () => {
     const onSubmit = vi.fn();

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Lock, MessageCircle, Phone, Timer, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Images, Lock, MessageCircle, Phone, Timer, Users, X } from 'lucide-react';
+import { DEFAULT_BROCHURE, loadBrochure, type Brochure } from '@/lib/club-public';
 import { findStation, loadBoard, rememberedSecret, rememberSecret, rushLevel, tariffGroups, unlockSession, whatsappLink, type BoardStation, type Unlocked } from '@/lib/club-public';
-import { formatClock, formatDuration, billedMinutes, playedMs, sessionTotal } from '@/lib/clubSessions';
+import { spotActivities, spotImages, formatClock, formatDuration, billedMinutes, playedMs, sessionTotal } from '@/lib/clubSessions';
 
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
@@ -15,6 +16,8 @@ export type LiveTab = { stationId: string; stationName: string; secret: string; 
 export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLive, refreshKey = 0 }: { slug: string; table: string; onPick?: (name: string) => void; phone?: string | null; shopName?: string; onLive?: (tab: LiveTab | null) => void; refreshKey?: number }) {
   const [board, setBoard] = useState<BoardStation[] | null>(null);
   const now = useNow();
+  const [brochure, setBrochure] = useState<Brochure>(DEFAULT_BROCHURE);
+  useEffect(() => { let live = true; void loadBrochure(slug).then(b => { if (live) setBrochure(b); }); return () => { live = false; }; }, [slug]);
   useEffect(() => {
     let live = true;
     const load = () => loadBoard(slug).then(b => { if (live) setBoard(b); });
@@ -53,16 +56,16 @@ export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLiv
       {(wa('') || tel) && <ContactBar wa={wa} tel={tel} free={rush.free} />}
       <div className="overflow-hidden rounded-2xl bg-background shadow-store-card">
         <div className="bg-store-deep px-4 py-4 text-store-deep-foreground">
-          <p className="text-xs font-bold uppercase tracking-widest opacity-80">Rate card · दर सूची</p>
-          <h2 className="text-2xl font-black">Rates & tariff</h2>
-          <p className="text-sm opacity-80">Pay only for the time you play. All rates include GST.</p>
+          <p className="text-xs font-bold uppercase tracking-widest opacity-80">Rate card</p>
+          <h2 className="text-2xl font-black">{brochure.title}</h2>
+          <p className="text-sm opacity-80">{brochure.subtitle}</p>
         </div>
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           {tariffGroups(board).map(g => {
             const first = g.stations[0];
             const free = g.stations.filter(s => s.status === 'available').length;
             return (
-              <article key={g.kind} className="rounded-2xl border border-border bg-store-surface p-4">
+              <article key={g.key} className="rounded-2xl border border-border bg-store-surface p-4">
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
                   <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-background text-2xl" aria-hidden>{KIND_ICON[g.kind]}</span>
                   <div className="min-w-0"><h3 className="truncate text-lg font-black text-foreground">{g.label}</h3><p className={`text-xs font-semibold ${free ? 'text-emerald-600' : 'text-red-600'}`}>{free ? `${free} of ${g.stations.length} free now` : 'All busy right now'}</p></div>
@@ -78,16 +81,18 @@ export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLiv
                     const ask = wa(`is ${s.name}${s.title ? ` (${s.title})` : ''} free? I'd like to book it.`);
                     return (
                     <li key={s.station_id} className="overflow-hidden rounded-xl border border-border bg-background">
-                      <button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 p-3 text-left">
-                        {s.image ? <img src={s.image} alt={s.title || s.name} className="size-20 shrink-0 rounded-lg object-cover" /> : <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-store-surface text-3xl" aria-hidden>{KIND_ICON[s.kind]}</span>}
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3">
+                      <SpotPhotos s={s} icon={KIND_ICON[s.kind] ?? "📍"} />
+                      <button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 text-left">
                         <span className="min-w-0">
-                          <span className="block truncate text-base font-black text-foreground">{s.title || s.name}</span>
-                          {s.title && <span className="block truncate text-xs font-semibold text-muted-foreground">{s.name}</span>}
+                          <span className="block truncate text-base font-black text-foreground">{s.name}</span>
+                          {spotActivities(s).length > 0 && <span className="mt-1 flex flex-wrap gap-1" aria-label="Activities">{spotActivities(s).map(a => <span key={a} className="max-w-full truncate rounded-full bg-store-surface px-2 py-0.5 text-[11px] font-bold text-foreground">{a}</span>)}</span>}
                           {s.description && <span className="mt-1 block text-xs text-muted-foreground line-clamp-3">{s.description}</span>}
                           <span className={`mt-1 block text-xs font-semibold ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available now' : s.status === 'paused' ? '🟡 Paused' : `🔴 In use${s.started_at ? ` · ${formatDuration(Math.max(0, Math.floor((now - s.started_at) / 60000)))}` : ''}`}</span>
                         </span>
                         <span className="shrink-0 text-right"><span className="block text-lg font-black">{money(s.rate_per_hour)}</span><span className="text-xs text-muted-foreground">per hour</span></span>
                       </button>
+                      </div>
                       {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 border-t border-border py-2 text-xs font-bold text-emerald-700 hover:bg-muted"><MessageCircle className="size-4" aria-hidden />{s.status === 'available' ? 'Reserve on WhatsApp' : 'Ask when it’s free'}</a>}
                     </li>
                   ); })}
@@ -215,7 +220,7 @@ function ContactBar({ wa, tel, free, station, inline }: { wa: (t: string) => str
   if (!ask && !tel) return null;
   return (
     <div className={inline ? 'mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3' : 'rounded-2xl bg-background p-4 shadow-store-card'}>
-      {!inline && <p className="mb-3 text-sm font-bold text-foreground">Reserve or ask the shop</p>}
+      {!inline && <MessageBox wa={wa} />}
       <div className={inline ? 'contents' : 'grid grid-cols-2 gap-2 sm:grid-cols-3'}>
         {coming && free > 0 && <a href={coming} target="_blank" rel="noopener noreferrer" className={`${btn} bg-store-deep text-store-deep-foreground`}>🚗 I'm on my way</a>}
         {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className={`${btn} bg-emerald-600 text-white`}><MessageCircle className="size-4 shrink-0" aria-hidden /><span className="truncate">Ask on WhatsApp</span></a>}
@@ -223,4 +228,52 @@ function ContactBar({ wa, tel, free, station, inline }: { wa: (t: string) => str
       </div>
     </div>
   );
+}
+
+const STARTERS = ['📅 I’d like to book a slot', '⏰ What are your timings today?', '💬 I have a question about your rates'];
+/** Visitor types their own message; it opens WhatsApp to the shop with that text. */
+function MessageBox({ wa }: { wa: (t: string) => string }) {
+  const [text, setText] = useState('');
+  const link = text.trim() ? wa(text.trim()) : '';
+  if (!wa('x')) return <p className="mb-3 text-sm font-bold text-foreground">Reserve or ask the shop</p>;
+  return (
+    <div className="mb-3 space-y-2">
+      <p className="text-sm font-bold text-foreground">Send a message to the shop</p>
+      <div className="flex flex-wrap gap-1.5">{STARTERS.map(s => <button key={s} type="button" onClick={() => setText(s.replace(/^\S+\s/, ''))} className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted">{s}</button>)}</div>
+      <textarea aria-label="Your message" value={text} onChange={e => setText(e.target.value.slice(0, 500))} rows={3} placeholder="e.g. Is PC 1 free at 7 PM for 2 hours?" className="w-full rounded-xl border border-border bg-muted p-3 text-sm outline-hidden" />
+      <a href={link || undefined} aria-disabled={!link} target="_blank" rel="noopener noreferrer" className={`flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white ${link ? '' : 'pointer-events-none opacity-50'}`}><MessageCircle className="size-4" aria-hidden />Send on WhatsApp</a>
+    </div>
+  );
+}
+
+/** Spot thumbnail; tapping it opens a swipeable slideshow when the spot has photos. */
+function SpotPhotos({ s, icon }: { s: BoardStation; icon: string }) {
+  const photos = spotImages(s);
+  const [open, setOpen] = useState<number | null>(null);
+  const [touchX, setTouchX] = useState<number | null>(null);
+  useEffect(() => {
+    if (open === null) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); if (e.key === 'ArrowRight') setOpen(i => i === null ? i : (i + 1) % photos.length); if (e.key === 'ArrowLeft') setOpen(i => i === null ? i : (i - 1 + photos.length) % photos.length); };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [open, photos.length]);
+  if (!photos.length) return <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-store-surface text-3xl" aria-hidden>{icon}</span>;
+  const go = (d: number) => setOpen(i => i === null ? i : (i + d + photos.length) % photos.length);
+  return <>
+    <button type="button" onClick={() => setOpen(0)} aria-label={`View photos of ${s.name}`} className="relative size-20 shrink-0 overflow-hidden rounded-lg">
+      <img src={photos[0]} alt={s.name} className="size-full object-cover" />
+      {photos.length > 1 && <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white"><Images className="size-3" aria-hidden />{photos.length}</span>}
+    </button>
+    {open !== null && <div role="dialog" aria-modal="true" aria-label={`Photos of ${s.name}`} className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setOpen(null)}>
+      <div className="relative w-full max-w-2xl" onClick={e => e.stopPropagation()} onTouchStart={e => setTouchX(e.touches[0]?.clientX ?? null)} onTouchEnd={e => { const x = e.changedTouches[0]?.clientX; if (touchX !== null && x !== undefined && Math.abs(x - touchX) > 40) go(x < touchX ? 1 : -1); setTouchX(null); }}>
+        <img src={photos[open]} alt={`${s.name} photo ${open + 1} of ${photos.length}`} className="max-h-[75vh] w-full rounded-xl object-contain" />
+        <p className="mt-2 text-center text-sm font-bold text-white">{s.name} · {open + 1} / {photos.length}</p>
+        {photos.length > 1 && <>
+          <button type="button" aria-label="Previous photo" onClick={() => go(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-black"><ChevronLeft className="size-5" /></button>
+          <button type="button" aria-label="Next photo" onClick={() => go(1)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-2 text-black"><ChevronRight className="size-5" /></button>
+          <div className="mt-2 flex justify-center gap-1.5">{photos.map((_, i) => <button key={i} type="button" aria-label={`Show photo ${i + 1}`} onClick={() => setOpen(i)} className={`size-2 rounded-full ${i === open ? 'bg-white' : 'bg-white/40'}`} />)}</div>
+        </>}
+      </div>
+      <button type="button" aria-label="Close photos" onClick={() => setOpen(null)} className="absolute right-4 top-4 rounded-full bg-white/80 p-2 text-black"><X className="size-5" /></button>
+    </div>}
+  </>;
 }
