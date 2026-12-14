@@ -194,7 +194,7 @@ function ShopPage() {
             <button type="button" onClick={leaveTable} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-background/20 px-3 py-1 text-xs font-semibold hover:bg-background/30"><X className="size-3" aria-hidden="true" />Clear</button>
           </div>
         )}
-        <LiveClub slug={shop.slug} table={table} />
+        <LiveClub slug={shop.slug} table={table} onPick={(name) => { void navigate({ search: { table: name }, replace: true, resetScroll: false }); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
         <SavedPickupOrders />
         {shop.products.length === 0 ? (
           <p className="mt-4 rounded-2xl bg-background p-6 text-center text-sm text-muted-foreground shadow-store-card">Products will appear here soon.</p>

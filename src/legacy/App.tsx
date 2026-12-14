@@ -1921,7 +1921,7 @@ function App() {
           )}
 
           {(view === 'liveSessions' || view === 'stationRates') && (
-            <LiveSessions businessId={merchantStore?.business.id} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} />
+            <LiveSessions businessId={merchantStore?.business.id} shopSlug={merchantStore?.business.slug} shopName={merchantStore?.business.public_name} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} />
           )}
 
           {/* Template Selection */}

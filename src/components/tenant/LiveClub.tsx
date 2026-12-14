@@ -7,7 +7,9 @@ const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDi
 function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 
 /** Rates brochure, live rush gauge and the table QR companion. Hidden until the owner applies docs/club-live-setup.sql and adds stations. */
-export function LiveClub({ slug, table }: { slug: string; table: string }) {
+const KIND_ICON: Record<string, string> = { snooker: '🎱', pool: '🎱', console: '🎮', turf: '⚽', board: '🎲', salon: '💇', carcare: '🚗', workspace: '📚', wellness: '💆', other: '⭐' };
+
+export function LiveClub({ slug, table, onPick }: { slug: string; table: string; onPick?: (name: string) => void }) {
   const [board, setBoard] = useState<BoardStation[] | null>(null);
   const now = useNow();
   useEffect(() => {
@@ -32,27 +34,50 @@ export function LiveClub({ slug, table }: { slug: string; table: string }) {
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${tone}`} style={{ width: `${rush.pct}%` }} /></div>
         <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {board.map(s => (
-            <li key={s.station_id} className="rounded-xl border border-border p-3 text-sm">
-              <p className="truncate font-bold text-foreground">{s.name}</p>
+            <li key={s.station_id}><button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className={`w-full rounded-xl border p-3 text-left text-sm ${mine?.station_id === s.station_id ? 'border-store-deep ring-2 ring-store-deep' : 'border-border'}`}>
+              <p className="truncate font-bold text-foreground">{KIND_ICON[s.kind]} {s.name}</p>
               {s.status === 'available'
                 ? <p className="text-xs font-semibold text-emerald-600">🟢 Available now</p>
                 : <p className="text-xs font-semibold text-red-600">{s.status === 'paused' ? '🟡 Paused' : '🔴 In use'}{s.started_at ? ` · ${formatDuration(Math.max(0, Math.floor((now - s.started_at) / 60000)))}` : ''}</p>}
-            </li>
+            </button></li>
           ))}
         </ul>
       </div>
-      <div className="rounded-2xl bg-background p-4 shadow-store-card">
-        <h2 className="text-lg font-black text-foreground">Rates & tariff</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {tariffGroups(board).map(g => (
-            <div key={g.kind} className="rounded-xl bg-store-surface p-3">
-              <p className="font-bold text-foreground">{g.label} <span className="text-xs font-semibold text-muted-foreground">· from {money(g.from)}/hr</span></p>
-              <ul className="mt-2 space-y-1 text-sm">
-                {g.stations.map(s => <li key={s.station_id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><span className="truncate">{s.name}</span><span className="font-semibold">{money(s.rate_per_hour)}/hr</span></li>)}
-              </ul>
-              {g.stations[0] && g.stations[0].min_minutes > 0 && <p className="mt-2 text-xs text-muted-foreground">Minimum {formatDuration(g.stations[0].min_minutes)}{g.stations[0].block_minutes > 1 ? `, then billed per ${g.stations[0].block_minutes} min` : ', then per minute'}</p>}
-            </div>
-          ))}
+      <div className="overflow-hidden rounded-2xl bg-background shadow-store-card">
+        <div className="bg-store-deep px-4 py-4 text-store-deep-foreground">
+          <p className="text-xs font-bold uppercase tracking-widest opacity-80">Rate card · दर सूची</p>
+          <h2 className="text-2xl font-black">Rates & tariff</h2>
+          <p className="text-sm opacity-80">Pay only for the time you play. All rates include GST.</p>
+        </div>
+        <div className="grid gap-3 p-4 sm:grid-cols-2">
+          {tariffGroups(board).map(g => {
+            const first = g.stations[0];
+            const free = g.stations.filter(s => s.status === 'available').length;
+            return (
+              <article key={g.kind} className="rounded-2xl border border-border bg-store-surface p-4">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-background text-2xl" aria-hidden>{KIND_ICON[g.kind]}</span>
+                  <div className="min-w-0"><h3 className="truncate text-lg font-black text-foreground">{g.label}</h3><p className={`text-xs font-semibold ${free ? 'text-emerald-600' : 'text-red-600'}`}>{free ? `${free} of ${g.stations.length} free now` : 'All busy right now'}</p></div>
+                  <div className="shrink-0 text-right"><p className="text-xs text-muted-foreground">from</p><p className="text-xl font-black text-foreground">{money(g.from)}<span className="text-xs font-semibold text-muted-foreground">/hr</span></p></div>
+                </div>
+                {first && <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+                  <span className="rounded-full bg-background px-2 py-1">½ hr {money(Math.round(g.from / 2))}</span>
+                  {first.min_minutes > 0 && <span className="rounded-full bg-background px-2 py-1">Minimum {formatDuration(first.min_minutes)}</span>}
+                  <span className="rounded-full bg-background px-2 py-1">{first.block_minutes > 1 ? `Billed per ${first.block_minutes} min` : 'Billed per minute'}</span>
+                </div>}
+                <ul className="mt-3 divide-y divide-border text-sm">
+                  {g.stations.map(s => (
+                    <li key={s.station_id}>
+                      <button type="button" onClick={() => onPick?.(s.name)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 text-left">
+                        <span className="min-w-0"><span className="block truncate font-semibold text-foreground">{s.name}</span><span className={`text-xs ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available' : s.status === 'paused' ? '🟡 Paused' : '🔴 In use'}</span></span>
+                        <span className="shrink-0 font-black">{money(s.rate_per_hour)}/hr</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>
