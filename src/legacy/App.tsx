@@ -1764,7 +1764,7 @@ function App() {
             <p className={`px-4 pb-2 text-xs font-semibold text-slate-500 uppercase tracking-wide ${desktopSidebarCollapsed ? 'lg:hidden' : ''}`}>Activity & Sessions</p>
             <ul className="space-y-1">
               <li><NavItem icon={Layout} label="Live Sessions" currentView={view} targetView="liveSessions" /></li>
-              <li><NavItem icon={Settings} label="Stations & Rates" currentView={view} targetView="stationRates" /></li>
+              <li><NavItem icon={Settings} label="Spots & Rates" currentView={view} targetView="stationRates" /></li>
             </ul>
           </div>
           <div className="mt-4 px-3">
@@ -1846,7 +1846,7 @@ function App() {
                 <>
                   <ChevronRight className="w-4 h-4" />
                   <span className="text-slate-800 font-medium capitalize">
-                    {view === 'selectTemplate' ? 'Select Template' : view === 'newInvoice' ? 'New Invoice' : view === 'invoiceList' ? 'Invoice History' : view === 'editInvoice' ? 'Edit Invoice' : view === 'smartImport' ? 'Smart Bill Import' : view === 'gstr1' ? 'GSTR-1 Returns' : view === 'liveSessions' ? 'Live Sessions' : view === 'stationRates' ? 'Stations & Rates' : view}
+                    {view === 'selectTemplate' ? 'Select Template' : view === 'newInvoice' ? 'New Invoice' : view === 'invoiceList' ? 'Invoice History' : view === 'editInvoice' ? 'Edit Invoice' : view === 'smartImport' ? 'Smart Bill Import' : view === 'gstr1' ? 'GSTR-1 Returns' : view === 'liveSessions' ? 'Live Sessions' : view === 'stationRates' ? 'Spots & Rates' : view}
                   </span>
                 </>
               )}
@@ -1921,7 +1921,7 @@ function App() {
           )}
 
           {(view === 'liveSessions' || view === 'stationRates') && (
-            <LiveSessions businessId={merchantStore?.business.id} shopSlug={merchantStore?.business.slug} shopName={merchantStore?.business.public_name} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} />
+            <LiveSessions businessId={merchantStore?.business.id} shopSlug={merchantStore?.business.slug} shopName={merchantStore?.business.public_name} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} onAddProducts={items => items.forEach(handleSaveNewProduct)} />
           )}
 
           {/* Template Selection */}

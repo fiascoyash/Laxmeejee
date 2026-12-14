@@ -4,9 +4,11 @@
 BEGIN;
 
 -- 1) Public station board: tariff + free/busy only. Never names, phones, PINs or bills.
-CREATE OR REPLACE FUNCTION public.public_station_board(_slug text)
+DROP FUNCTION IF EXISTS public.public_station_board(text);
+CREATE FUNCTION public.public_station_board(_slug text)
 RETURNS TABLE (station_id text, name text, kind text, rate_per_hour numeric,
-  min_minutes int, block_minutes int, status text, started_at bigint)
+  min_minutes int, block_minutes int, status text, started_at bigint,
+  title text, description text, image text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT r.record_id,
          r.data->'station'->>'name',
@@ -16,7 +18,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
          COALESCE((r.data->'station'->>'blockMinutes')::int, 1),
          CASE WHEN r.data->'active' IS NULL OR jsonb_typeof(r.data->'active') = 'null' THEN 'available'
               WHEN r.data->'active' ? 'pausedAt' THEN 'paused' ELSE 'busy' END,
-         (r.data->'active'->>'startedAt')::bigint
+         (r.data->'active'->>'startedAt')::bigint,
+         r.data->'station'->>'title',
+         r.data->'station'->>'description',
+         r.data->'station'->>'image'
   FROM public.business_records r
   JOIN public.businesses b ON b.id = r.business_id
   WHERE b.slug = lower(_slug) AND b.is_published

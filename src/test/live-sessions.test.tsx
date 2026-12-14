@@ -24,10 +24,10 @@ describe('merchant live sessions', () => {
     const repository = repo();
     const mount = () => render(<LiveSessions businessId="shop-1" catalog={[]} repository={repository} onInvoice={vi.fn()} />);
     const first = mount();
-    fireEvent.click(await screen.findByRole('button', { name: 'Add your first station' }));
-    fireEvent.change(screen.getByLabelText('Station name'), { target: { value: 'Court 1' } });
-    fireEvent.change(screen.getByLabelText('Hourly rate (₹)'), { target: { value: '200' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save station' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add your first spot' }));
+    fireEvent.change(screen.getByLabelText('Spot name'), { target: { value: 'Court 1' } });
+    fireEvent.change(screen.getByLabelText('Price per hour (₹)'), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save spot' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
     fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Nishant' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start clock' }));

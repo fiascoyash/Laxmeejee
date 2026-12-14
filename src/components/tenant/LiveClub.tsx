@@ -69,7 +69,7 @@ export function LiveClub({ slug, table, onPick }: { slug: string; table: string;
                   {g.stations.map(s => (
                     <li key={s.station_id}>
                       <button type="button" onClick={() => onPick?.(s.name)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 text-left">
-                        <span className="min-w-0"><span className="block truncate font-semibold text-foreground">{s.name}</span><span className={`text-xs ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available' : s.status === 'paused' ? '🟡 Paused' : '🔴 In use'}</span></span>
+                        <span className="flex min-w-0 items-center gap-2">{s.image && <img src={s.image} alt="" className="size-12 shrink-0 rounded-lg object-cover" />}<span className="min-w-0"><span className="block truncate font-semibold text-foreground">{s.name}{s.title ? ` · ${s.title}` : ''}</span>{s.description && <span className="block text-xs text-muted-foreground line-clamp-2">{s.description}</span>}<span className={`text-xs ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available' : s.status === 'paused' ? '🟡 Paused' : '🔴 In use'}</span></span></span>
                         <span className="shrink-0 font-black">{money(s.rate_per_hour)}/hr</span>
                       </button>
                     </li>

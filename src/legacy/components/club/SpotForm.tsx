@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { ImagePlus, Plus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { KIND_LABEL, type Station, type StationKind } from '@/lib/clubSessions';
+import type { ProductCatalogItem } from '../../types';
+
+const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+const NUMS = [['Price per hour (₹)', 'ratePerHour', '0.01'], ['Minimum minutes', 'minMinutes', '1'], ['Billing block (minutes)', 'blockMinutes', '1'], ['GST included (%)', 'gstPercent', '0.01']] as const;
+type NumKey = typeof NUMS[number][1];
+
+/** Shrinks a photo to a small JPEG data URL so it fits inside the spot record. */
+async function thumbnail(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.75);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export function SpotForm({ initial, catalog, busy, error, onSubmit }: {
+  initial: Station; catalog: ProductCatalogItem[]; busy: boolean; error: string;
+  onSubmit: (station: Station, newProducts: ProductCatalogItem[]) => void;
+}) {
+  const [spot, setSpot] = useState<Station>(initial);
+  // Numbers are edited as text so backspace can fully clear a field.
+  const [nums, setNums] = useState<Record<NumKey, string>>(() => ({
+    ratePerHour: initial.ratePerHour ? String(initial.ratePerHour) : '', minMinutes: initial.minMinutes ? String(initial.minMinutes) : '',
+    blockMinutes: String(initial.blockMinutes || 1), gstPercent: initial.gstPercent ? String(initial.gstPercent) : '',
+  }));
+  const [addons, setAddons] = useState<string[]>(initial.addonIds ?? []);
+  const [fresh, setFresh] = useState<ProductCatalogItem[]>([]);
+  const [newName, setNewName] = useState(''); const [newPrice, setNewPrice] = useState('');
+  const [localError, setLocalError] = useState('');
+
+  function addNew() {
+    const price = Number(newPrice);
+    if (!newName.trim() || !Number.isFinite(price) || price <= 0) { setLocalError('Enter an add-on name and a price above 0.'); return; }
+    const p: ProductCatalogItem = { id: crypto.randomUUID(), name: newName.trim(), category: 'Add-ons', unit: 'piece', purchasePrice: 0, sellingPrice: price, gstPercent: 0, priceIncludesGst: true, hsnSacCode: '', stockQuantity: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    setFresh(f => [...f, p]); setAddons(a => [...a, p.id]); setNewName(''); setNewPrice(''); setLocalError('');
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const n = (k: NumKey) => nums[k].trim() === '' ? 0 : Number(nums[k]);
+    onSubmit({ ...spot, name: spot.name.trim(), title: spot.title?.trim() || undefined, description: spot.description?.trim() || undefined,
+      ratePerHour: n('ratePerHour'), minMinutes: n('minMinutes'), blockMinutes: n('blockMinutes'), gstPercent: n('gstPercent'), addonIds: addons }, fresh);
+  }
+  const all = [...catalog, ...fresh];
+  return <form onSubmit={submit} className="space-y-4">
+    <label className="block text-sm">Spot name<input className={field} required maxLength={80} value={spot.name} onChange={e => setSpot({ ...spot, name: e.target.value })} placeholder="e.g. Table 1, PC 1, Chair 1, Washing Tunnel 1" /></label>
+    <label className="block text-sm">Activity or service<input className={field} maxLength={80} value={spot.title ?? ''} onChange={e => setSpot({ ...spot, title: e.target.value })} placeholder="e.g. GTA VI on PS5, 8-Ball Pool, Foam Wash" /></label>
+    <label className="block text-sm">Category<select className={field} value={spot.kind} onChange={e => setSpot({ ...spot, kind: e.target.value as StationKind })}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <div className="flex items-center gap-3">
+      {spot.image ? <div className="relative"><img src={spot.image} alt="Spot photo" className="size-16 rounded-lg object-cover" /><button type="button" aria-label="Remove photo" onClick={() => setSpot({ ...spot, image: undefined })} className="absolute -right-2 -top-2 rounded-full bg-white p-0.5 shadow"><X className="h-3 w-3" /></button></div>
+        : <span className="grid size-16 place-items-center rounded-lg border border-dashed border-slate-300 text-slate-400"><ImagePlus className="h-5 w-5" /></span>}
+      <label className="cursor-pointer text-sm font-medium text-blue-700">{spot.image ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" className="sr-only" onChange={async e => { const f = e.target.files?.[0]; if (f) { try { setSpot({ ...spot, image: await thumbnail(f) }); } catch { setLocalError('That photo could not be read.'); } } e.target.value = ''; }} /></label>
+    </div>
+    <label className="block text-sm">Description<textarea className={field} rows={2} maxLength={240} value={spot.description ?? ''} onChange={e => setSpot({ ...spot, description: e.target.value })} placeholder="e.g. 65-inch 4K TV, 2 controllers, AC room" /></label>
+    <div className="grid grid-cols-2 gap-3">{NUMS.map(([label, key, step]) => <label key={key} className="block text-sm">{label}<input className={field} type="number" inputMode="decimal" min="0" step={step} max={key === 'gstPercent' ? 100 : undefined} required={key === 'ratePerHour' || key === 'blockMinutes'} placeholder="0" value={nums[key]} onFocus={e => e.target.select()} onChange={e => setNums({ ...nums, [key]: e.target.value })} /></label>)}</div>
+    <fieldset className="space-y-2 rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">Add-ons for this spot</legend>
+      <p className="text-xs text-slate-500">Drinks, snacks or extras offered here. New ones are also added to your product catalogue.</p>
+      {all.length > 0 && <div className="max-h-40 space-y-1 overflow-y-auto">{all.map(p => <label key={p.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={addons.includes(p.id)} onChange={e => setAddons(a => e.target.checked ? [...a, p.id] : a.filter(x => x !== p.id))} /><span className="min-w-0 flex-1 truncate">{p.name}</span><span className="text-slate-500">₹{p.sellingPrice}</span></label>)}</div>}
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem_auto] gap-2"><input className={field} aria-label="New add-on name" placeholder="New add-on, e.g. Red Bull" value={newName} onChange={e => setNewName(e.target.value)} /><input className={field} aria-label="New add-on price" type="number" min="0" step="0.01" placeholder="₹" value={newPrice} onChange={e => setNewPrice(e.target.value)} /><Button type="button" variant="outline" size="icon" aria-label="Add new add-on" onClick={addNew}><Plus className="h-4 w-4" /></Button></div>
+    </fieldset>
+    {(localError || error) && <p role="alert" className="text-sm text-red-700">{localError || error}</p>}
+    <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save spot'}</Button>
+  </form>;
+}

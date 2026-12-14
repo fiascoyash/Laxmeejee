@@ -7,6 +7,10 @@ export type Station = {
   minMinutes: number;       // minimum billed time
   blockMinutes: number;     // bill in blocks of N minutes (1 = per minute)
   gstPercent: number;
+  title?: string | undefined;           // merchant's own activity/service name, e.g. "GTA VI on PS5"
+  description?: string | undefined;     // short highlights shown on the shop brochure
+  image?: string | undefined;           // small JPEG data URL thumbnail
+  addonIds?: string[];      // catalogue products offered as add-ons for this spot
 };
 export type TabItem = { id: string; name: string; qty: number; price: number; gstPercent: number; productId?: string };
 export type Session = {

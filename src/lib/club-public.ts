@@ -2,7 +2,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { KIND_LABEL, type Session, type Station, type StationKind } from './clubSessions';
 
-export type BoardStation = { station_id: string; name: string; kind: StationKind; rate_per_hour: number; min_minutes: number; block_minutes: number; status: 'available' | 'busy' | 'paused'; started_at: number | null };
+export type BoardStation = { station_id: string; name: string; kind: StationKind; rate_per_hour: number; min_minutes: number; block_minutes: number; status: 'available' | 'busy' | 'paused'; started_at: number | null; title?: string | null; description?: string | null; image?: string | null };
 export type Unlocked = { state: 'live' | 'ended'; station: Station; session: Session & { endedAt?: number } };
 export type UnlockResult = { ok: true; value: Unlocked } | { ok: false; reason: 'wrong' | 'locked' | 'invalid' | 'unavailable' };
 

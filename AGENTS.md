@@ -43,3 +43,4 @@
 - LiveSessions keeps station/session writes server-confirmed, locks active rates and snapshots ended rates; stable per-session invoice IDs reopen the same bill and GST-inclusive tab amounts become manual invoice amounts to avoid adding tax twice.
 - Customer Live Sessions views (src/components/tenant/LiveClub.tsx, src/lib/club-public.ts) read only through owner-applied definer RPCs in docs/club-live-setup.sql: the public board exposes tariff and free/busy, and session details need the PIN or full mobile with limited tries; the section hides when the RPCs are missing.
 - Station QR standees (src/legacy/components/club/StationQrDialog.tsx) link to /shop/<slug>?table=<station name>, the same link LiveClub matches by name — so renaming a station needs a reprint.
+- SpotForm keeps numbers as text (clearable); new add-ons save via onAddProducts into the local catalogue.
