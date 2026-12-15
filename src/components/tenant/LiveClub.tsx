@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Images, Lock, MessageCircle, Phone, Timer, Users, X } from 'lucide-react';
 import { DEFAULT_BROCHURE, loadBrochure, type Brochure } from '@/lib/club-public';
 import { findStation, loadBoard, rememberedSecret, rememberSecret, rushLevel, tariffGroups, unlockSession, whatsappLink, type BoardStation, type Unlocked } from '@/lib/club-public';
-import { spotActivities, spotImages, formatClock, formatDuration, billedMinutes, playedMs, sessionTotal } from '@/lib/clubSessions';
+import { spotActivities, spotImages, formatClock, formatDuration, billedMinutes, playedMs, sessionTotal, pricingUnit, remainingMs } from '@/lib/clubSessions';
 
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 function useNow(ms = 1000) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
@@ -16,6 +16,7 @@ export type LiveTab = { stationId: string; stationName: string; secret: string; 
 export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLive, refreshKey = 0 }: { slug: string; table: string; onPick?: (name: string) => void; phone?: string | null; shopName?: string; onLive?: (tab: LiveTab | null) => void; refreshKey?: number }) {
   const [board, setBoard] = useState<BoardStation[] | null>(null);
   const now = useNow();
+  const [view, setView] = useState<'grid' | 'list'>('grid');
   const [brochure, setBrochure] = useState<Brochure>(DEFAULT_BROCHURE);
   useEffect(() => { let live = true; void loadBrochure(slug).then(b => { if (live) setBrochure(b); }); return () => { live = false; }; }, [slug]);
   useEffect(() => {
@@ -38,11 +39,11 @@ export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLiv
       {mine && <TableCompanion slug={slug} station={mine} now={now} wa={wa} tel={tel} refreshKey={refreshKey} {...(onLive ? { onLive } : {})} />}
       <div className="rounded-2xl bg-background p-4 shadow-store-card">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-          <div className="min-w-0"><h2 className="text-lg font-black text-foreground">Live right now</h2><p className="text-sm text-muted-foreground">{rush.free} of {board.length} available · updates every 30 sec</p></div>
+          <div className="min-w-0"><h2 className="text-lg font-black text-foreground">{brochure.statusTitle || 'Live shop status'}</h2><p className="text-sm text-muted-foreground">{rush.free} of {board.length} available · updates every 30 sec</p></div>
           <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${tone}`}>{rush.label}</span>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full ${tone}`} style={{ width: `${rush.pct}%` }} /></div>
-        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {board.map(s => (
             <li key={s.station_id}><button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className={`w-full rounded-xl border p-3 text-left text-sm ${mine?.station_id === s.station_id ? 'border-store-deep ring-2 ring-store-deep' : 'border-border'}`}>
               <p className="truncate font-bold text-foreground">{KIND_ICON[s.kind]} {s.name}</p>
@@ -60,46 +61,15 @@ export function LiveClub({ slug, table, onPick, phone, shopName = 'there', onLiv
           <h2 className="text-2xl font-black">{brochure.title}</h2>
           <p className="text-sm opacity-80">{brochure.subtitle}</p>
         </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2">
-          {tariffGroups(board).map(g => {
-            const first = g.stations[0];
-            const free = g.stations.filter(s => s.status === 'available').length;
-            return (
-              <article key={g.key} className="rounded-2xl border border-border bg-store-surface p-4">
-                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-background text-2xl" aria-hidden>{KIND_ICON[g.kind]}</span>
-                  <div className="min-w-0"><h3 className="truncate text-lg font-black text-foreground">{g.label}</h3><p className={`text-xs font-semibold ${free ? 'text-emerald-600' : 'text-red-600'}`}>{free ? `${free} of ${g.stations.length} free now` : 'All busy right now'}</p></div>
-                  <div className="shrink-0 text-right"><p className="text-xs text-muted-foreground">from</p><p className="text-xl font-black text-foreground">{money(g.from)}<span className="text-xs font-semibold text-muted-foreground">/hr</span></p></div>
-                </div>
-                {first && <div className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
-                  <span className="rounded-full bg-background px-2 py-1">½ hr {money(Math.round(g.from / 2))}</span>
-                  {first.min_minutes > 0 && <span className="rounded-full bg-background px-2 py-1">Minimum {formatDuration(first.min_minutes)}</span>}
-                  <span className="rounded-full bg-background px-2 py-1">{first.block_minutes > 1 ? `Billed per ${first.block_minutes} min` : 'Billed per minute'}</span>
-                </div>}
-                <ul className="mt-3 space-y-3 text-sm">
-                  {g.stations.map(s => {
-                    const ask = wa(`is ${s.name}${s.title ? ` (${s.title})` : ''} free? I'd like to book it.`);
-                    return (
-                    <li key={s.station_id} className="overflow-hidden rounded-xl border border-border bg-background">
-                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3">
-                      <SpotPhotos s={s} icon={KIND_ICON[s.kind] ?? "📍"} />
-                      <button type="button" onClick={() => onPick?.(s.name)} aria-label={`Open ${s.name}`} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 text-left">
-                        <span className="min-w-0">
-                          <span className="block truncate text-base font-black text-foreground">{s.name}</span>
-                          {spotActivities(s).length > 0 && <span className="mt-1 flex flex-wrap gap-1" aria-label="Activities">{spotActivities(s).map(a => <span key={a} className="max-w-full truncate rounded-full bg-store-surface px-2 py-0.5 text-[11px] font-bold text-foreground">{a}</span>)}</span>}
-                          {s.description && <span className="mt-1 block text-xs text-muted-foreground line-clamp-3">{s.description}</span>}
-                          <span className={`mt-1 block text-xs font-semibold ${s.status === 'available' ? 'text-emerald-600' : 'text-red-600'}`}>{s.status === 'available' ? '🟢 Available now' : s.status === 'paused' ? '🟡 Paused' : `🔴 In use${s.started_at ? ` · ${formatDuration(Math.max(0, Math.floor((now - s.started_at) / 60000)))}` : ''}`}</span>
-                        </span>
-                        <span className="shrink-0 text-right"><span className="block text-lg font-black">{money(s.rate_per_hour)}</span><span className="text-xs text-muted-foreground">per hour</span></span>
-                      </button>
-                      </div>
-                      {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 border-t border-border py-2 text-xs font-bold text-emerald-700 hover:bg-muted"><MessageCircle className="size-4" aria-hidden />{s.status === 'available' ? 'Reserve on WhatsApp' : 'Ask when it’s free'}</a>}
-                    </li>
-                  ); })}
-                </ul>
-              </article>
-            );
-          })}
+        <div className="flex justify-end gap-2 border-b border-border p-3" role="group" aria-label="Service layout"><button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className="rounded-lg border px-3 py-1.5 text-sm font-semibold">Grid view</button><button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} className="rounded-lg border px-3 py-1.5 text-sm font-semibold">List view</button></div>
+        <div className="space-y-6 p-4 sm:p-6">
+          {tariffGroups(board).map(g => <article key={g.key}><div className="mb-3 flex items-center gap-3"><span className="text-2xl" aria-hidden>{KIND_ICON[g.kind]}</span><h3 className="text-lg font-black text-foreground">{g.label}</h3><span className="text-xs text-muted-foreground">{g.stations.filter(s => s.status === 'available').length} of {g.stations.length} available</span></div>
+            <ul className={view === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'grid gap-3'}>{g.stations.map(s => {
+              const ask = wa(`is ${s.name} available? I'd like to ask about ${spotActivities(s).join(', ') || 'your services'}.`);
+              return <li key={s.station_id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-store-surface"><div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-4 p-4"><SpotPhotos s={s} icon={KIND_ICON[s.kind] ?? '📍'} /><button type="button" onClick={() => onPick?.(s.name)} aria-label={`View services at ${s.name}`} className="min-w-0 text-left"><span className="block text-xl font-black text-foreground">{s.name}</span><span className={`mt-1 inline-block rounded-full px-2 py-1 text-xs font-bold ${s.status === 'available' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>{s.status === 'available' ? 'Available now' : s.status === 'paused' ? 'Paused' : 'In use'}</span></button></div>
+                <div className="flex-1 space-y-3 px-4 pb-4">{spotActivities(s).length > 0 && <div className="flex flex-wrap gap-1.5" aria-label="Activities">{spotActivities(s).map(a => <span key={a} className="rounded-full border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground">{a}</span>)}</div>}{s.description && <p className="text-sm text-muted-foreground">{s.description}</p>}<p className="text-2xl font-black text-foreground">{money(s.rate_per_hour)}<span className="text-sm font-medium text-muted-foreground"> / {s.pricing_type === 'fixed' ? s.price_unit || 'service' : 'hour'}</span></p><p className="text-xs text-muted-foreground">{s.pricing_type === 'fixed' ? 'Flat fee · time tracked separately' : `${s.min_minutes ? `Minimum ${formatDuration(s.min_minutes)} · ` : ''}${s.block_minutes > 1 ? `${s.block_minutes}-minute billing blocks` : 'Automatic per-minute billing'}`}</p></div>
+                {ask && <a href={ask} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 border-t border-border bg-background p-3 text-sm font-bold text-emerald-700"><MessageCircle className="size-4" />{s.status === 'available' ? 'Reserve on WhatsApp' : 'Ask when it’s free'}</a>}</li>;
+            })}</ul></article>)}
         </div>
       </div>
     </section>
@@ -160,7 +130,8 @@ function TableCompanion({ slug, station, now, wa, tel, refreshKey, onLive }: { s
       <div className="rounded-2xl bg-store-deep p-4 text-store-deep-foreground shadow-store-lift">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="truncate text-lg font-black">{data.station.name} · {s.customerName}</h2><span className="shrink-0 rounded-full bg-background/20 px-2 py-0.5 text-xs font-bold">{s.pausedAt !== undefined ? 'Paused' : 'Live'}</span></div>
         <p className="mt-2 font-mono text-4xl font-black tabular-nums" aria-label="Time played">{formatClock(ms)}</p>
-        <p className="text-sm opacity-80">Billed {formatDuration(billedMinutes(data.station, ms))} @ {money(data.station.ratePerHour)}/hr</p>
+        <p className="text-sm opacity-80">{data.station.pricingType === 'fixed' ? `Fixed fee ${money(data.station.ratePerHour)} / ${pricingUnit(data.station)}` : `Billed ${formatDuration(billedMinutes(data.station, ms))} @ ${money(data.station.ratePerHour)}/hr`}</p>
+        {s.service && <p className="mt-2 text-sm font-bold">{s.service}</p>}{remainingMs(s, now) !== null && <p className="mt-2 text-sm font-bold">{remainingMs(s, now)! > 0 ? `${formatClock(remainingMs(s, now)!)} remaining` : `Overtime · ${formatClock(-remainingMs(s, now)!)}`}</p>}
         <div className="mt-3 rounded-xl bg-background p-3 text-foreground"><Lines station={data.station} s={s} at={now} />
           <p className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] font-black"><span>Running total</span><span>{money(t.total)}</span></p></div>
         {(s.requests?.length ?? 0) > 0 && <div className="mt-3 rounded-xl bg-background/15 p-3 text-sm"><p className="font-bold">⏳ Waiting for the counter</p>{s.requests!.flatMap(q => q.items).map((i, k) => <p key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 opacity-90"><span className="truncate">{i.qty} × {i.name}</span><span>{money(i.qty * i.price)}</span></p>)}<p className="mt-1 text-xs opacity-80">Added to your bill once the counter accepts.</p></div>}
@@ -172,7 +143,7 @@ function TableCompanion({ slug, station, now, wa, tel, refreshKey, onLive }: { s
   if (!occupied) return (
     <div className="rounded-2xl bg-background p-4 shadow-store-lift">
       <p className="text-sm font-bold text-emerald-600">🟢 {station.name} is available</p>
-      <p className="mt-1 text-sm text-muted-foreground">{money(station.rate_per_hour)}/hr{station.min_minutes ? ` · minimum ${formatDuration(station.min_minutes)}` : ''}. Ask the counter to start your session — you’ll get a 4-digit PIN to follow your time and bill here.</p>
+      <p className="mt-1 text-sm text-muted-foreground">{money(station.rate_per_hour)} / {station.pricing_type === 'fixed' ? station.price_unit || 'service' : 'hour'}{station.pricing_type !== 'fixed' && station.min_minutes ? ` · minimum ${formatDuration(station.min_minutes)}` : ''}. Ask the counter to start your session — you’ll get a 4-digit PIN to follow your time and bill here.</p>
       <ContactBar wa={wa} tel={tel} free={1} station={station.name} inline />
     </div>
   );
@@ -180,7 +151,7 @@ function TableCompanion({ slug, station, now, wa, tel, refreshKey, onLive }: { s
     <form className="rounded-2xl bg-background p-4 shadow-store-lift" onSubmit={e => { e.preventDefault(); void tryUnlock(code); }}>
       <p className="flex items-center gap-2 text-sm font-bold text-red-600"><Lock className="size-4" aria-hidden />{station.name} is in use</p>
       {station.started_at && <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><Timer className="size-4" aria-hidden />Running for {formatDuration(Math.max(0, Math.floor((now - station.started_at) / 60000)))}</p>}
-      <p className="mt-2 text-sm text-muted-foreground">Playing here? Enter your 4-digit PIN or mobile number to see your time and bill.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Using this spot? Enter your 4-digit PIN or mobile number to see your time and bill.</p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 13))} inputMode="numeric" aria-label="PIN or mobile number" placeholder="PIN or mobile" className="h-11 min-w-0 rounded-xl border border-border bg-muted px-3 text-sm outline-hidden" />
         <button disabled={busy || (code.length !== 4 && code.length < 10)} className="shrink-0 rounded-xl bg-store-deep px-4 text-sm font-bold text-store-deep-foreground disabled:opacity-50">{busy ? 'Checking…' : 'Unlock'}</button>
@@ -195,7 +166,7 @@ function Lines({ station, s, at }: { station: Unlocked['station']; s: Unlocked['
   const t = sessionTotal(station, s, at);
   return (
     <ul className="mt-2 space-y-1 text-sm">
-      <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><span className="truncate">Time · {formatDuration(billedMinutes(station, playedMs(s, at)))}</span><span>{money(t.time)}</span></li>
+      <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><span className="truncate">{s.service || (station.pricingType === 'fixed' ? 'Service fee' : 'Time')} · {station.pricingType === 'fixed' ? pricingUnit(station) : formatDuration(billedMinutes(station, playedMs(s, at)))}</span><span>{money(t.time)}</span></li>
       {s.items.map(i => <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2"><span className="truncate">{i.qty} × {i.name}</span><span>{money(i.qty * i.price)}</span></li>)}
     </ul>
   );
@@ -206,7 +177,7 @@ function SplitBill({ total, dark }: { total: number; dark?: boolean }) {
   return (
     <div className={`mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl p-2 text-sm ${dark ? 'bg-background/15' : 'bg-muted'}`}>
       <span className="flex min-w-0 items-center gap-1"><Users className="size-4 shrink-0" aria-hidden />Split between
-        <select aria-label="Number of players" value={n} onChange={e => setN(Number(e.target.value))} className="rounded-md bg-background px-1 text-foreground">{[2,3,4,5,6].map(v => <option key={v}>{v}</option>)}</select></span>
+        <select aria-label="Number of people" value={n} onChange={e => setN(Number(e.target.value))} className="rounded-md bg-background px-1 text-foreground">{[2,3,4,5,6].map(v => <option key={v}>{v}</option>)}</select></span>
       <span className="shrink-0 font-black">{money(Math.ceil((total / n) * 100) / 100)} each</span>
     </div>
   );
@@ -260,7 +231,7 @@ function SpotPhotos({ s, icon }: { s: BoardStation; icon: string }) {
   const go = (d: number) => setOpen(i => i === null ? i : (i + d + photos.length) % photos.length);
   return <>
     <button type="button" onClick={() => setOpen(0)} aria-label={`View photos of ${s.name}`} className="relative size-20 shrink-0 overflow-hidden rounded-lg">
-      <img src={photos[0]} alt={s.name} className="size-full object-cover" />
+      <img src={photos[0]} alt={s.name} width={160} height={160} loading="lazy" className="size-full object-cover" />
       {photos.length > 1 && <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white"><Images className="size-3" aria-hidden />{photos.length}</span>}
     </button>
     {open !== null && <div role="dialog" aria-modal="true" aria-label={`Photos of ${s.name}`} className="fixed inset-0 z-50 grid place-items-center bg-black/90 p-4" onClick={() => setOpen(null)}>

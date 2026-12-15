@@ -127,3 +127,20 @@ describe('merchant live sessions', () => {
     expect(calculateGrandTotalAmount(products, 'inclusive')).toBe(250);
   });
 });
+
+it('persists chosen service, duration and upfront items in the first confirmed save', async () => {
+  const repository = repo([{ record_id: 't1', updated_at: 'v1', data: { station: { ...station, activities: ['Foam wash'], pricingType: 'fixed', priceUnit: 'wash', ratePerHour: 350, addonIds: ['polish'] }, history: [] } }]);
+  const product = { id: 'polish', name: 'Polish', sellingPrice: 50, gstPercent: 0, priceIncludesGst: true } as import('@/legacy/types').ProductCatalogItem;
+  render(<LiveSessions businessId="shop-1" catalog={[product]} repository={repository} onInvoice={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start session' }));
+  fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Nishant' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Foam wash' }));
+  fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '30' } });
+  fireEvent.change(screen.getByLabelText('Upfront quantity for Polish'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Start clock' }));
+  await screen.findByRole('button', { name: 'Pause' });
+  const active = vi.mocked(repository.update).mock.calls[0]![2].active!;
+  expect(active).toMatchObject({ service: 'Foam wash', plannedMinutes: 30 });
+  expect(active.items).toHaveLength(1);
+  expect(active.items[0]).toMatchObject({ name: 'Polish', qty: 2, price: 50 });
+});

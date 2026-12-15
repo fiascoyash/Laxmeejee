@@ -2,7 +2,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { KIND_LABEL, type Session, type Station, type StationKind } from './clubSessions';
 
-export type BoardStation = { station_id: string; name: string; kind: StationKind; rate_per_hour: number; min_minutes: number; block_minutes: number; status: 'available' | 'busy' | 'paused'; started_at: number | null; category?: string | null; title?: string | null; description?: string | null; image?: string | null; activities?: string[] | null; images?: string[] | null };
+export type BoardStation = { pricing_type?: 'hourly' | 'fixed'; price_unit?: string; station_id: string; name: string; kind: StationKind; rate_per_hour: number; min_minutes: number; block_minutes: number; status: 'available' | 'busy' | 'paused'; started_at: number | null; category?: string | null; title?: string | null; description?: string | null; image?: string | null; activities?: string[] | null; images?: string[] | null };
 export type Unlocked = { state: 'live' | 'ended'; station: Station; session: Session & { endedAt?: number } };
 export type UnlockResult = { ok: true; value: Unlocked } | { ok: false; reason: 'wrong' | 'locked' | 'invalid' | 'unavailable' };
 
@@ -45,13 +45,13 @@ export async function unlockSession(slug: string, stationId: string, secret: str
   return { ok: true, value: { state: d.state, station: d.station, session: { ...d.session, items: d.session.items ?? [], requests: d.session.requests ?? [], pausedMs: d.session.pausedMs ?? 0 } } };
 }
 
-export type Brochure = { title: string; subtitle: string };
+export type Brochure = { title: string; subtitle: string; statusTitle?: string };
 export const DEFAULT_BROCHURE: Brochure = { title: 'Services & rates', subtitle: 'Transparent pricing with no hidden charges. All rates include GST.' };
 /** Shop's own rate-card heading; defaults when the owner has not set one or the setup script is missing. */
 export async function loadBrochure(slug: string): Promise<Brochure> {
   const { data, error } = await rpc('public_club_brochure', { _slug: slug });
   const d = (error ? null : data) as Partial<Brochure> | null;
-  return { title: d?.title?.trim() || DEFAULT_BROCHURE.title, subtitle: d?.subtitle?.trim() || DEFAULT_BROCHURE.subtitle };
+  return { title: d?.title?.trim() || DEFAULT_BROCHURE.title, subtitle: d?.subtitle?.trim() || DEFAULT_BROCHURE.subtitle, statusTitle: d?.statusTitle?.trim() || 'Live shop status' };
 }
 
 /** Rush level from how many stations are in use. */

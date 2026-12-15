@@ -116,3 +116,11 @@
 - [x] Shop page: live availability gauge, rates & tariff, table QR privacy lock with PIN/mobile unlock, live clock/tab, ended-session summary and split bill.
 - [ ] Activate it — owner runs docs/club-live-setup.sql on the original backend; until then the section stays hidden.
 - [ ] Customer self-start on a vacant table — needs a counter-approval flow; not built yet.
+
+# Universal service upgrade
+- [x] Hourly/fixed pricing, service/duration check-in and upfront items; consistent totals and invoices.
+- [x] Wide shop, horizontal/list cards and customizable live status heading.
+- [x] Branded editable QR preview, A6/A5 print layouts and full-card PNG.
+- [x] Tests and desktop/mobile browser checks; provide owner-applied public projection SQL.
+
+- [ ] Owner re-runs updated docs/club-brochure-setup.sql to expose fixed pricing and custom status headings on the real shop. Live signed-in verification needs the owner’s external account; browser checks used sample records.

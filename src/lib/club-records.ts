@@ -56,7 +56,7 @@ export const clubRepository: ClubRepository = {
 };
 
 /** Rate-card heading on the shop page, kept as one private record (collection club_settings, id brochure). */
-export type BrochureSettings = { title: string; subtitle: string };
+export type BrochureSettings = { title: string; subtitle: string; statusTitle?: string };
 export async function readBrochure(businessId: string): Promise<BrochureSettings | null> {
   const { data, error } = await client.from('business_records').select('data')
     .eq('business_id', businessId).eq('collection', 'club_settings').eq('record_id', 'brochure').eq('deleted', false).maybeSingle();

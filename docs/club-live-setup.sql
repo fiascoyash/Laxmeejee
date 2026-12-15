@@ -8,7 +8,8 @@ DROP FUNCTION IF EXISTS public.public_station_board(text);
 CREATE FUNCTION public.public_station_board(_slug text)
 RETURNS TABLE (station_id text, name text, kind text, rate_per_hour numeric,
   min_minutes int, block_minutes int, status text, started_at bigint,
-  title text, description text, image text)
+  title text, description text, image text, category text, activities jsonb, images jsonb,
+  pricing_type text, price_unit text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT r.record_id,
          r.data->'station'->>'name',
@@ -21,7 +22,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
          (r.data->'active'->>'startedAt')::bigint,
          r.data->'station'->>'title',
          r.data->'station'->>'description',
-         r.data->'station'->>'image'
+         r.data->'station'->>'image',
+         r.data->'station'->>'category',
+         r.data->'station'->'activities',
+         r.data->'station'->'images',
+         COALESCE(r.data->'station'->>'pricingType', 'hourly'),
+         COALESCE(r.data->'station'->>'priceUnit', 'service')
   FROM public.business_records r
   JOIN public.businesses b ON b.id = r.business_id
   WHERE b.slug = lower(_slug) AND b.is_published
@@ -30,6 +36,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.public_station_board(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.public_station_board(text) TO anon, authenticated;
+
 
 -- 2) Player unlock: PIN or the full 10-digit mobile. Limited to 5 wrong tries
 --    per station per 10 minutes. Returns the live tab, or the receipt of a

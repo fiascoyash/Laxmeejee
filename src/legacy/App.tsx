@@ -1921,7 +1921,7 @@ function App() {
           )}
 
           {(view === 'liveSessions' || view === 'stationRates') && (
-            <LiveSessions businessId={merchantStore?.business.id} shopSlug={merchantStore?.business.slug} shopName={merchantStore?.business.public_name} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} onAddProducts={items => items.forEach(handleSaveNewProduct)} />
+            <LiveSessions businessId={merchantStore?.business.id} shopSlug={merchantStore?.business.slug} shopName={merchantStore?.business.public_name} shopAccent={merchantStore?.business.accent_color} catalog={catalog} setup={view === 'stationRates'} onInvoice={openSessionInvoice} onAddProducts={items => items.forEach(handleSaveNewProduct)} />
           )}
 
           {/* Template Selection */}

@@ -3,6 +3,8 @@
 export type StationKind = "snooker" | "pool" | "console" | "turf" | "board" | "salon" | "carcare" | "workspace" | "wellness" | "other";
 export type Station = {
   id: string; name: string; kind: StationKind;
+  pricingType?: "hourly" | "fixed";
+  priceUnit?: string;
   ratePerHour: number;      // ₹ per hour
   minMinutes: number;       // minimum billed time
   blockMinutes: number;     // bill in blocks of N minutes (1 = per minute)
@@ -21,6 +23,8 @@ export type TabRequest = { id: string; at: number; items: { productId: string; n
 export type Session = {
   id: string; stationId: string; customerName: string; phone: string; pin: string;
   startedAt: number; pausedAt?: number; pausedMs: number; items: TabItem[];
+  service?: string;
+  plannedMinutes?: number;
   requests?: TabRequest[];  // pending customer add-on requests (not billed until accepted)
 };
 export type ClubState = { stations: Station[]; sessions: Session[] };
@@ -46,7 +50,7 @@ export function billedMinutes(st: Pick<Station, "minMinutes" | "blockMinutes">, 
 }
 
 export function timeCharge(st: Station, ms: number): number {
-  return r2((st.ratePerHour * billedMinutes(st, ms)) / 60);
+  return st.pricingType === "fixed" ? r2(st.ratePerHour) : r2((st.ratePerHour * billedMinutes(st, ms)) / 60);
 }
 
 export function itemsTotal(items: TabItem[]): number {
@@ -85,7 +89,7 @@ export function newPin(rand: () => number = Math.random): string {
 export function settleLines(st: Station, s: Session, now: number) {
   const mins = billedMinutes(st, playedMs(s, now));
   const timeLine = {
-    name: `${st.name} — ${formatDuration(mins)} @ ₹${st.ratePerHour}/hr`,
+    name: `${st.name}${s.service ? ` — ${s.service}` : ""} — ${st.pricingType === "fixed" ? `₹${st.ratePerHour}/${pricingUnit(st)}` : `${formatDuration(mins)} @ ₹${st.ratePerHour}/hr`}`,
     qty: 1, price: timeCharge(st, playedMs(s, now)), gstPercent: st.gstPercent, unit: "Nos",
   };
   return [timeLine, ...s.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price, gstPercent: i.gstPercent, product_id: i.productId }))];
@@ -111,3 +115,7 @@ export function spotImages(s: { images?: string[] | null | undefined; image?: st
 export function spotActivities(s: { activities?: string[] | null | undefined; title?: string | null | undefined }): string[] {
   return s.activities?.length ? s.activities : s.title ? [s.title] : [];
 }
+
+/** Legacy spots remain hourly; planned duration is a target, never a billing cap. */
+export function pricingUnit(st: Pick<Station, "pricingType" | "priceUnit">): string { return st.pricingType === "fixed" ? st.priceUnit?.trim() || "service" : "hour"; }
+export function remainingMs(s: Session, now: number): number | null { return s.plannedMinutes ? s.plannedMinutes * 60000 - playedMs(s, now) : null; }

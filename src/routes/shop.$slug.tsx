@@ -150,7 +150,7 @@ function ShopPage() {
       <header className="relative overflow-hidden pb-16 pt-8" style={{ backgroundImage: "var(--gradient-store-hero)" }}>
         <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border-[28px] border-store-foreground/10" />
         <div aria-hidden className="pointer-events-none absolute -bottom-24 left-10 h-48 w-48 rotate-12 rounded-[2.5rem] bg-store-foreground/5" />
-        <div className="relative mx-auto max-w-5xl px-4">
+        <div className="relative mx-auto max-w-[1440px] px-4">
           <a href="/" className="inline-flex items-center gap-1 rounded-full bg-background/70 px-3 py-1 text-xs font-semibold text-store-foreground backdrop-blur hover:bg-background">← All shops</a>
           <a href="/" aria-label="Hisaaboo home" className="absolute right-4 top-0 inline-flex items-center gap-1.5 rounded-full bg-background/80 py-1 pl-1 pr-3 text-[11px] font-bold text-store-foreground shadow-store-card backdrop-blur hover:bg-background"><HisaabooOwl size={26} title="Hisaaboo" />on Hisaaboo</a>
           <div className="mt-6 flex items-end gap-4">
@@ -172,7 +172,7 @@ function ShopPage() {
       </header>
 
       <div className="sticky top-0 z-20 -mt-8 px-4">
-        <div className="mx-auto max-w-5xl rounded-2xl bg-background p-3 shadow-store-lift">
+        <div className="mx-auto max-w-[1440px] rounded-2xl bg-background p-3 shadow-store-lift">
           <label className="flex items-center gap-2 rounded-xl bg-muted px-3">
             <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search in ${shop.public_name}…`} aria-label="Search products" className="h-11 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
@@ -190,7 +190,7 @@ function ShopPage() {
         </div>
       </div>
 
-      <div className="mx-auto mt-6 max-w-5xl px-4">
+      <div className="mx-auto mt-6 max-w-[1440px] px-4">
         {table && (
           <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-store-deep px-4 py-3 text-store-deep-foreground shadow-store-card">
             <span className="flex min-w-0 items-center gap-2 text-sm font-bold"><UtensilsCrossed className="size-5 shrink-0" aria-hidden="true" /><span className="truncate">Ordering from {table}</span></span>
