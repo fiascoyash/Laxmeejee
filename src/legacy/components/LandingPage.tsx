@@ -186,6 +186,7 @@ const WHY = [
 
 export function LandingPage({ onEnterApp, heroSearch, directory }: Props) {
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -198,7 +199,7 @@ export function LandingPage({ onEnterApp, heroSearch, directory }: Props) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen overflow-x-clip bg-white">
       {/* Nav */}
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-slate-100' : 'bg-transparent'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between h-16">
@@ -214,10 +215,10 @@ export function LandingPage({ onEnterApp, heroSearch, directory }: Props) {
             <Link to="/about" className="hover:text-emerald-600 transition-colors">About</Link>
             <Link to="/contact" className="hover:text-emerald-600 transition-colors">Contact</Link>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 sm:gap-3">
             <button
               onClick={onEnterApp}
-              className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-emerald-600 transition-colors"
+              className="hidden sm:block px-4 py-2 text-sm font-semibold text-slate-700 hover:text-emerald-600 transition-colors"
             >
               Login
             </button>
@@ -227,8 +228,25 @@ export function LandingPage({ onEnterApp, heroSearch, directory }: Props) {
             >
               Start Free
             </button>
+            <button type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)} className="md:hidden grid size-11 place-items-center rounded-lg text-slate-700 hover:bg-slate-100">
+              <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
+            </button>
           </div>
         </div>
+        {menuOpen && (
+          <div className="md:hidden border-t border-slate-100 bg-white shadow-lg">
+            <div className="flex flex-col px-4 py-2 text-base font-medium text-slate-700" onClick={() => setMenuOpen(false)}>
+              {directory && <button onClick={() => document.getElementById('shops')?.scrollIntoView({ behavior: 'smooth' })} className="py-3 text-left">Find Shops</button>}
+              <button onClick={() => document.getElementById('new')?.scrollIntoView({ behavior: 'smooth' })} className="py-3 text-left">What's New</button>
+              <button onClick={scrollToFeatures} className="py-3 text-left">Features</button>
+              <button onClick={() => document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' })} className="py-3 text-left">How it works</button>
+              <button onClick={() => document.getElementById('why')?.scrollIntoView({ behavior: 'smooth' })} className="py-3 text-left">Why Hisaaboo</button>
+              <Link to="/about" className="py-3">About</Link>
+              <Link to="/contact" className="py-3">Contact</Link>
+              <button onClick={onEnterApp} className="my-2 rounded-lg border border-slate-300 py-3 font-semibold">Login</button>
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Hero */}
@@ -277,7 +295,7 @@ export function LandingPage({ onEnterApp, heroSearch, directory }: Props) {
               </button>
             </div>
 
-            <div className="landing-fade-up mt-8 flex items-center gap-4 justify-center lg:justify-start text-sm text-slate-400" style={{ animationDelay: '0.5s' }}>
+            <div className="landing-fade-up mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 justify-center lg:justify-start text-sm text-slate-400" style={{ animationDelay: '0.5s' }}>
               <div className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> No setup needed</div>
               <div className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> GST-ready</div>
               <div className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> Free to start</div>

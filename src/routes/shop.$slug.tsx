@@ -157,7 +157,7 @@ function ShopPage() {
             <div className="flex h-20 w-20 shrink-0 -rotate-3 items-center justify-center rounded-3xl bg-store-deep text-4xl font-black text-store-deep-foreground shadow-store-lift sm:h-24 sm:w-24">{initial}</div>
             <div className="min-w-0 text-store-foreground">
               {shop.category && <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">{shop.category}</p>}
-              <h1 className="truncate text-3xl font-black tracking-tight sm:text-5xl">{shop.public_name}</h1>
+              <h1 className="break-words text-2xl font-black tracking-tight sm:text-5xl">{shop.public_name}</h1>
               {shop.tagline && <p className="mt-1 text-sm font-medium opacity-80 sm:text-base">{shop.tagline}</p>}
             </div>
           </div>
@@ -242,11 +242,11 @@ function ShopPage() {
       </div>
 
       {count > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-30 px-4">
+        <div className="fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 px-4">
           <button type="button" onClick={() => document.getElementById("checkout")?.scrollIntoView({ behavior: "smooth" })}
-            className="mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-store-deep px-5 py-3.5 text-store-deep-foreground shadow-store-lift transition-transform hover:-translate-y-0.5">
+            className="mx-auto flex w-full max-w-xl items-center justify-between gap-2 rounded-2xl bg-store-deep px-5 py-3.5 text-store-deep-foreground shadow-store-lift transition-transform hover:-translate-y-0.5">
             <span className="flex items-center gap-2 text-sm font-bold"><ShoppingBag className="h-5 w-5" aria-hidden />{count} item{count > 1 ? "s" : ""} · ₹{total.toLocaleString("en-IN")}</span>
-            <span className="text-sm font-black">{table && liveTab ? `Add to ${liveTab.stationName} bill →` : "View pickup order →"}</span>
+            <span className="shrink-0 text-sm font-black">{table && liveTab ? `Add to ${liveTab.stationName} bill →` : "View pickup order →"}</span>
           </button>
         </div>
       )}
